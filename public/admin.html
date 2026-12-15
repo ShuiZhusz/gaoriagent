@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>教学数据 · 管理员</title>
+<link rel="stylesheet" href="/style.css" />
+<style>
+  .admin { max-width: 1080px; margin: 0 auto; padding: 24px 18px 48px; }
+  .admin-head { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
+  .admin-head h1 { font-size: 18px; margin: 0; }
+  .admin-head .sp { margin-left: auto; display: flex; gap: 8px; }
+  .login-wrap { max-width: 340px; margin: 12vh auto 0; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 22px; box-shadow: var(--shadow); }
+  .login-wrap h1 { font-size: 17px; margin: 0 0 4px; }
+  .login-wrap p { margin: 0 0 16px; font-size: 12.5px; color: var(--ink-3); }
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: 12.5px; color: var(--ink-2); margin-bottom: 4px; }
+  .field input { width: 100%; padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px; font: inherit; background: #fbfcfe; outline: none; }
+  .field input:focus { border-color: #9dbaf5; background: #fff; }
+  .btn { border: 1px solid var(--line); background: #fff; color: var(--ink); padding: 8px 14px; border-radius: 10px; font: inherit; font-size: 13px; cursor: pointer; }
+  .btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+  .btn.wide { width: 100%; }
+  .err { color: #dc2626; font-size: 12.5px; min-height: 18px; margin-bottom: 6px; }
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 16px; }
+  .tile { background: #fff; border: 1px solid var(--line); border-radius: 13px; padding: 13px 14px; box-shadow: var(--shadow); }
+  .tile .k { font-size: 12px; color: var(--ink-3); }
+  .tile .v { font-size: 24px; font-weight: 700; margin-top: 4px; }
+  .panel { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 15px 16px; margin-bottom: 14px; box-shadow: var(--shadow); }
+  .panel h2 { font-size: 14px; margin: 0 0 12px; color: var(--ink); }
+  .bars { display: grid; gap: 8px; }
+  .bar-row { display: grid; grid-template-columns: 92px 1fr 44px; align-items: center; gap: 10px; font-size: 12.5px; }
+  .bar { height: 9px; border-radius: 99px; background: #eef2fa; overflow: hidden; }
+  .bar > i { display: block; height: 100%; border-radius: 99px; }
+  .days { display: flex; align-items: flex-end; gap: 4px; height: 96px; }
+  .day { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 3px; }
+  .day i { display: block; width: 100%; background: #c7d7f7; border-radius: 3px 3px 0 0; min-height: 2px; }
+  .day span { font-size: 9.5px; color: var(--ink-3); }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid #f0f3f9; vertical-align: top; }
+  th { color: var(--ink-3); font-weight: 600; white-space: nowrap; }
+  td.q { max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tag { display: inline-block; padding: 1px 7px; border-radius: 99px; font-size: 11px; }
+  .tag.read { background: #eaf0ff; color: #2563eb; }
+  .tag.write { background: #e7f7f0; color: #059669; }
+  .tag.practice { background: #fff4e5; color: #b45309; }
+  .scroll { max-height: 420px; overflow: auto; }
+  .muted { color: var(--ink-3); font-size: 12px; }
+  @media (max-width: 640px) { .tiles { grid-template-columns: repeat(2, 1fr); } }
+</style>
+</head>
+<body>
+<div class="admin" id="root">
+  <div class="login-wrap" id="loginView">
+    <h1>教学数据后台</h1>
+    <p>仅任课教师使用 · 记录「读 / 写 / 练」三个智能体的问答</p>
+    <div class="field"><label>用户名</label><input id="u" value="admin" autocomplete="username" /></div>
+    <div class="field"><label>密码</label><input id="p" type="password" autocomplete="current-password" /></div>
+    <div class="err" id="err"></div>
+    <button class="btn primary wide" id="loginBtn">登录</button>
+    <p class="muted" style="margin-top:14px">「高日·说」不记录，符合口语练习的隐私预期。</p>
+  </div>
+  <div id="dashView" hidden>
+    <div class="admin-head">
+      <h1>教学数据</h1>
+      <span class="muted" id="updated"></span>
+      <div class="sp">
+        <button class="btn" id="exportBtn">导出 CSV</button>
+        <button class="btn" id="logoutBtn">退出</button>
+      </div>
+    </div>
+    <div class="tiles" id="tiles"></div>
+    <div class="panel"><h2>各智能体使用量</h2><div class="bars" id="agentBars"></div></div>
+    <div class="panel"><h2>近 14 天问答量</h2><div class="days" id="days"></div></div>
+    <div class="panel">
+      <h2>班级管理</h2>
+      <div style="display:flex;gap:8px;margin-bottom:10px">
+        <input id="newClass" placeholder="新班级名称，例如 高级日语2401班" style="flex:1;padding:8px 10px;border:1px solid var(--line);border-radius:9px;font:inherit" />
+        <button class="btn primary" id="addClassBtn">新增班级</button>
+      </div>
+      <table id="classes"></table>
+    </div>
+    <div class="panel">
+      <h2>学生名单与身份绑定</h2>
+      <p class="muted">批量导入：每行一条「学号,姓名,班级」，班级不存在会自动创建。学生在任意智能体页点「身份未绑定」填写学号姓名即可认领。</p>
+      <textarea id="rosterText" placeholder="2026001,张三,高级日语2401班&#10;2026002,李四,高级日语2401班" style="width:100%;min-height:80px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;font:inherit;font-size:12.5px"></textarea>
+      <div style="margin:8px 0;display:flex;gap:8px;align-items:center"><button class="btn primary" id="importBtn">导入名单</button><span class="muted" id="importMsg"></span></div>
+      <div class="scroll"><table id="roster"></table></div>
+    </div>    <div class="panel"><h2>学生使用情况</h2><div class="scroll"><table id="students"></table></div></div>
+    <div class="panel"><h2>最近问答</h2><div class="scroll"><table id="recent"></table></div></div>
+  </div>
+</div>
+<script src="/admin.js"></script>
+</body>
+</html>

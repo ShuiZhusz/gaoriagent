@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#f4f6fb" />
+<title>高日智能体</title>
+<link rel="stylesheet" href="/style.css" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%232563eb'/%3E%3Ctext x='16' y='22' font-size='15' text-anchor='middle' fill='white' font-family='sans-serif'%3E日%3C/text%3E%3C/svg%3E" />
+</head>
+<body>
+<div class="launcher">
+  <header class="launcher-head">
+    <div class="avatar-lg">日</div>
+    <div>
+      <h1>高级日语 · 课程智能体</h1>
+      <p>《高级日语》第一册 · 按“你想干什么”选一个，六个智能体，各管一段</p>
+    </div>
+  </header>
+
+  <div class="cards" id="cards"></div>
+
+  <footer class="launcher-foot">
+    <p>四个智能体共用同一套课程资料（第 1–10 课课件、第 1–9 课教案、教学大纲），回答会标注出处。</p>
+    <p class="muted">对话内容会发送给课程配置的模型服务用于生成讲解，仅用于课程学习，请勿输入个人隐私信息。</p>
+    <p style="margin-top:10px"><a class="admin-link" href="/admin/">🔒 管理员登录 · 教学数据</a></p>
+  </footer>
+</div>
+
+<script src="/identity.js"></script>
+<script>
+const CARRY = location.search || "";
+fetch("/api/agents").then(r => r.json()).then(({ agents }) => {
+  const el = document.getElementById("cards");
+  el.innerHTML = agents.map(a => `
+    <a class="card" href="/${a.id}/${CARRY}" style="--c:${a.color}">
+      <div class="card-top">
+        <span class="card-name">${a.name}</span>
+        <span class="card-go">进入 →</span>
+      </div>
+      <div class="card-tag">${a.tag}</div>
+      <div class="card-sample">${a.samples?.[0]?.t || ""}</div>
+      <div class="card-url">/${a.id}/</div>
+    </a>`).join("");
+}).catch(() => {
+  document.getElementById("cards").innerHTML =
+    '<p class="muted">服务未连接，请确认程序已启动。</p>';
+});
+</script>
+</body>
+</html>

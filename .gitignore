@@ -1,0 +1,28 @@
+# 依赖与缓存
+node_modules/
+.pylibs/
+__pycache__/
+*.pyc
+
+# 环境变量与密钥（绝对不能进仓库）
+.env
+.env.*
+!.env.example
+certs/
+*.pem
+*.key
+
+# 课程原始语料、学生数据、录音（版权与隐私）
+data/
+
+# 运行时产物
+*.log
+*.tmp
+docs/~$*
+
+# 内部审查记录（含安全评估，不公开）
+CODE-REVIEW.md
+
+# 系统文件
+.DS_Store
+Thumbs.db

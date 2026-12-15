@@ -1,0 +1,12 @@
+{
+  "name": "gaori-read",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "高日·读：高级日语长句拆解与课文精读智能体（零依赖，可嵌入雨课堂外链）",
+  "scripts": {
+    "start": "node src/server.mjs",
+    "dev": "node --watch src/server.mjs",
+    "kb": "python scripts/build_kb.py"
+  }
+}

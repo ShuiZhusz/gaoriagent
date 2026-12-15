@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#f4f6fb" />
+<title>高日·说｜日语口语对话</title>
+<link rel="stylesheet" href="/style.css" />
+<style>
+  .voice-wrap { display: flex; flex-direction: column; height: 100%; }
+  .stage { font-size: 11.5px; color: var(--ink-3); }
+  .bubble .ja { font-size: 15.5px; color: #0f172a; line-height: 1.75; }
+  .bubble .cn { margin-top: 8px; padding-top: 8px; border-top: 1px dashed #e8ecf5; font-size: 12.5px; color: var(--ink-2); }
+  .bubble .cn b { color: #b45309; font-weight: 600; }
+  .speak-btn {
+    width: 74px; height: 74px; border-radius: 50%; border: 0;
+    background: var(--brand); color: #fff; font-size: 13px; font-weight: 700;
+    display: grid; place-items: center; margin: 0 auto; cursor: pointer;
+    box-shadow: 0 8px 22px color-mix(in srgb, var(--brand) 40%, transparent);
+    transition: transform .12s, background .2s; user-select: none;
+  }
+  .speak-btn:active { transform: scale(.96); }
+  .speak-btn { touch-action: none; -webkit-user-select: none; user-select: none;
+               -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+  .input-row, .composer { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .speak-btn.rec { background: #dc2626; animation: pulse 1.2s infinite; }
+  @keyframes pulse { 50% { box-shadow: 0 0 0 12px rgba(220,38,38,.12); } }
+  .timer { text-align: center; font-size: 12px; color: var(--ink-3); margin-top: 6px; height: 16px; }
+  .statline { text-align: center; font-size: 11.5px; color: var(--ink-3); margin-top: 2px; }
+  .replay { border: 1px solid var(--line); background: #fff; color: var(--ink-2); font-size: 11.5px; padding: 2px 8px; border-radius: 8px; cursor: pointer; margin-right: 6px; }
+  .audio-row { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; }
+  .score { margin-top: 8px; padding-top: 8px; border-top: 1px dashed #e8ecf5; }
+  .sc-title { font-size: 12px; color: var(--ink-2); margin-bottom: 6px; font-weight: 600; }
+  .sc-row { display: grid; grid-template-columns: 48px 1fr 28px; align-items: center; gap: 6px; font-size: 11.5px; color: var(--ink-3); margin-bottom: 4px; }
+  .sc-bar { height: 6px; border-radius: 99px; background: #eef2fa; overflow: hidden; }
+  .sc-bar > i { display: block; height: 100%; border-radius: 99px; }
+  .sc-row b { font-size: 12px; text-align: right; }
+</style>
+</head>
+<body>
+<div class="app voice-wrap">
+  <header class="top">
+    <div class="top-row">
+      <div class="avatar">話</div>
+      <div>
+        <div class="title">高日·说</div>
+        <div class="subtitle">实时日语对话 · 说完就回</div>
+      </div>
+    </div>
+    <div class="toolbar" id="sceneBar">
+      <span class="tb-label">场景</span>
+      <button class="chip active" data-mode="">未选</button>
+      <button class="chip" data-mode="s1">面试</button>
+      <button class="chip" data-mode="s2">打电话</button>
+      <button class="chip" data-mode="s3">研究室</button>
+      <button class="chip" data-mode="s4">便利店</button>
+      <button class="chip" data-mode="s5">自定义</button>
+    </div>
+  </header>
+
+  <main class="messages" id="messages">
+    <div class="empty" id="empty">
+      <h2>按住下方按钮，用日语说一句</h2>
+      <p>先选个场景，我会先开口。说完松开，我按日语回你，并在下面用中文点出问题。</p>
+    </div>
+  </main>
+
+  <div class="composer">
+    <div class="notice" id="notice"><b>提示：</b>需要用 HTTPS 打开才能使用麦克风。当前若是 http 地址，请改用页面上提供的 https 地址。</div>
+    <div id="customBox" class="notice show" hidden style="background:#eef2ff;border-color:#c7d2fe;color:#3730a3">
+      <b>自定义场景：</b>描述一下情境，我来扮演对方。
+      <div style="display:flex;gap:6px;margin-top:6px">
+        <input id="customInput" placeholder="例如：在京都的旅馆前台办理入住，我是客人" style="flex:1;padding:7px 9px;border:1px solid #c7d2fe;border-radius:9px;font:inherit;font-size:13px;outline:none" />
+        <button id="customGo" class="mini" style="padding:0 12px">开始</button>
+      </div>
+    </div>
+    <div id="inputRow" class="input-row" style="align-items:center; flex-direction:column; gap:8px; padding:12px">
+      <button class="speak-btn" id="mic">按住<br>说话</button>
+      <div class="timer" id="timer"></div>
+      <div class="statline" id="stat"></div>
+    </div>
+    <div class="hint">说完松手即发送 · <a href="/" style="color:var(--ink-3)">返回</a></div>
+  </div>
+</div>
+<script src="/identity.js"></script>
+<script src="/speak.js"></script>
+</body>
+</html>

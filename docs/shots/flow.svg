@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 640" font-family="-apple-system,'PingFang SC','Microsoft YaHei',sans-serif">
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/>
+    </marker>
+    <linearGradient id="gb" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#2563eb"/><stop offset="1" stop-color="#60a5fa"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="640" fill="#f7f9fd"/>
+
+  <!-- 左：入口 -->
+  <text x="60" y="60" font-size="20" font-weight="700" fill="#1b2333">① 入口层</text>
+  <rect x="60" y="80" width="220" height="120" rx="12" fill="#fff" stroke="#c7d2fe" stroke-width="2"/>
+  <text x="80" y="112" font-size="15" font-weight="700" fill="#1e3a8a">雨课堂课程页</text>
+  <text x="80" y="138" font-size="12.5" fill="#5b6478">6 张「站外智能体」卡片</text>
+  <text x="80" y="160" font-size="12.5" fill="#5b6478">带加密参数 ?s= 进入</text>
+  <text x="80" y="182" font-size="12.5" fill="#5b6478">AES-ECB + HMAC 验签</text>
+
+  <!-- 中：智能体矩阵 -->
+  <text x="380" y="60" font-size="20" font-weight="700" fill="#1b2333">② 智能体矩阵（按“学生要干什么”分工）</text>
+  <g font-size="13">
+    <rect x="380" y="80" width="230" height="64" rx="10" fill="#eef0ff" stroke="#818cf8"/>
+    <text x="398" y="106" font-weight="700" fill="#4338ca">口语陪练</text>
+    <text x="398" y="128" fill="#5b6478">语音对话 + 发音评分</text>
+
+    <rect x="630" y="80" width="230" height="64" rx="10" fill="#e0f5f9" stroke="#22d3ee"/>
+    <text x="648" y="106" font-weight="700" fill="#0e7490">虚拟仿真项目库</text>
+    <text x="648" y="128" fill="#5b6478">谈判／会展／传播／投诉</text>
+
+    <rect x="380" y="158" width="230" height="64" rx="10" fill="#eaf0ff" stroke="#60a5fa"/>
+    <text x="398" y="184" font-weight="700" fill="#1d4ed8">长难句拆解与精读</text>
+    <text x="398" y="206" fill="#5b6478">拆主干／逐句／语法点</text>
+
+    <rect x="630" y="158" width="230" height="64" rx="10" fill="#fff4e5" stroke="#f59e0b"/>
+    <text x="648" y="184" font-weight="700" fill="#b45309">知识点出题与组卷</text>
+    <text x="648" y="206" fill="#5b6478">出题／组卷／错题归类</text>
+
+    <rect x="380" y="236" width="230" height="64" rx="10" fill="#e7f7f0" stroke="#34d399"/>
+    <text x="398" y="262" font-weight="700" fill="#047857">写作训练</text>
+    <text x="398" y="284" fill="#5b6478">小作文评分／思辨训练</text>
+
+    <rect x="630" y="236" width="230" height="64" rx="10" fill="#f2ecff" stroke="#a78bfa"/>
+    <text x="648" y="262" font-weight="700" fill="#6d28d9">学习画像与就业方向</text>
+    <text x="648" y="284" fill="#5b6478">六维雷达／方向匹配</text>
+  </g>
+
+  <!-- 右：能力层 -->
+  <text x="900" y="60" font-size="20" font-weight="700" fill="#1b2333">③ 能力层</text>
+  <rect x="900" y="80" width="240" height="52" rx="10" fill="#fff" stroke="#e2e8f0"/>
+  <text x="918" y="112" font-size="13" fill="#334155">课程语料检索（315 片）</text>
+  <rect x="900" y="146" width="240" height="52" rx="10" fill="#fff" stroke="#e2e8f0"/>
+  <text x="918" y="178" font-size="13" fill="#334155">DeepSeek 大模型</text>
+  <rect x="900" y="212" width="240" height="52" rx="10" fill="#fff" stroke="#e2e8f0"/>
+  <text x="918" y="244" font-size="13" fill="#334155">讯飞听写/合成/评测</text>
+  <rect x="900" y="278" width="240" height="52" rx="10" fill="#fff" stroke="#e2e8f0"/>
+  <text x="918" y="310" font-size="13" fill="#334155">规则引擎（画像计算）</text>
+
+  <!-- 底部：数据闭环 -->
+  <text x="60" y="380" font-size="20" font-weight="700" fill="#1b2333">④ 数据闭环</text>
+  <rect x="60" y="400" width="420" height="70" rx="10" fill="#fff" stroke="#e2e8f0"/>
+  <text x="80" y="428" font-size="13" fill="#334155">问答日志（读/写/练，逐条落盘）</text>
+  <text x="80" y="450" font-size="12.5" fill="#8b93a7">时间·学生·模式·问题·命中资料·耗时</text>
+
+  <rect x="530" y="400" width="380" height="70" rx="10" fill="#fff" stroke="#e2e8f0"/>
+  <text x="550" y="428" font-size="13" fill="#334155">教师后台（使用量/学生分布/CSV）</text>
+  <text x="550" y="450" font-size="12.5" fill="#8b93a7">回答“谁在用、用在哪、有没有效果”</text>
+
+  <rect x="960" y="400" width="180" height="70" rx="10" fill="#fff" stroke="#e2e8f0"/>
+  <text x="980" y="428" font-size="13" fill="#334155">教学改进</text>
+  <text x="980" y="450" font-size="12.5" fill="#8b93a7">反哺语料与提示词</text>
+
+  <!-- 箭头 -->
+  <line x1="280" y1="140" x2="372" y2="140" stroke="#94a3b8" stroke-width="2" marker-end="url(#ar)"/>
+  <line x1="860" y1="120" x2="892" y2="120" stroke="#94a3b8" stroke-width="2" marker-end="url(#ar)"/>
+  <line x1="480" y1="300" x2="480" y2="392" stroke="#94a3b8" stroke-width="2" marker-end="url(#ar)"/>
+  <line x1="480" y1="435" x2="522" y2="435" stroke="#94a3b8" stroke-width="2" marker-end="url(#ar)"/>
+  <line x1="910" y1="435" x2="952" y2="435" stroke="#94a3b8" stroke-width="2" marker-end="url(#ar)"/>
+  <path d="M1050 400 C1050 370 1000 360 960 340" fill="none" stroke="#cbd5e1" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#ar)"/>
+
+  <text x="60" y="530" font-size="14" font-weight="700" fill="#1b2333">使用流程</text>
+  <text x="60" y="558" font-size="13" fill="#5b6478">学生在雨课堂点开卡片 → 选场景/贴句子 → 对话（文字或语音）→ 得到结构化讲解与评分 → 数据进入后台 → 画像与教学改进</text>
+  <text x="60" y="586" font-size="12.5" fill="#8b93a7">技术形态：Node 零依赖服务 + 原生前端，单台 2 核云服务器即可承载；语音与模型均走外部 API，按量计费。</text>
+</svg>
