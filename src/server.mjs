@@ -46,7 +46,7 @@ const RL_PER_MIN = Number(process.env.RATE_LIMIT || 60);
 
 const DIM_LABEL = { grammar: "语法精确度", vocab: "词汇丰富度", register: "语体适切", reading: "阅读理解", output: "输出能力", engagement: "学习投入" };
 
-// 给「自适应出题」准备学情：画像 + 近期错题 + 最近出过的题（读自持久化 events，天然记忆）
+// 给「智适应出题」准备学情：画像 + 近期错题 + 最近出过的题（读自持久化 events，天然记忆）
 function examContextInfo(ident, studentNo) {
   const aliases = ident && ident.platformId ? [ident.platformId] : [];
   const prof = profileFor(studentNo, { aliases });
@@ -77,7 +77,7 @@ function examContextInfo(ident, studentNo) {
 function examContextText(info) {
   if (!info.hasData) {
     return `# 学情
-该生暂无学习记录（或尚未绑定学号）。本次按 N2 出 3 道基础语法选择题，开头提示“先摸底，做完后会更新学情”，并提醒绑定身份后可获得更准的自适应出题。`;
+该生暂无学习记录（或尚未绑定学号）。本次按 N2 出 3 道基础语法选择题，开头提示“先摸底，做完后会更新学情”，并提醒绑定身份后可获得更准的智适应出题。`;
   }
   const lines = ["# 学情（系统根据该生已记录的学习数据自动生成；这是出题依据，不要原样复述后台字段）"];
   lines.push("六维：" + Object.entries(info.dims).map(([k, v]) => `${DIM_LABEL[k] || k} ${typeof v === "number" ? v : "—"}`).join("、"));
@@ -86,7 +86,7 @@ function examContextText(info) {
   if (info.weak.length) lines.push("薄弱维度（数值越低越需要练，出题优先覆盖）：" + info.weak.map((w) => `${w.label} ${w.value}`).join("、"));
   if (info.wrong.length) lines.push("近期错题（优先出同类考点）:\n" + info.wrong.map((w) => "- " + w.topic).join("\n"));
   if (info.asked.length) lines.push("最近出过的题（避免重复这些题干，换新句子）:\n" + info.asked.map((w) => "- " + w.topic).join("\n"));
-  lines.push("# 自适应出题要求\n- 每道题前标一行【针对：维度/考点】\n- 不要重复上面列出的已出题干；换语境、换选项顺序\n- 数据项少于 3 个时先出 3 道 N2 语法诊断题并说明“先摸底”\n- 结尾一句话说明本次出题依据；答案与解析仍放最后，用「—— 答案 ——」隔开");
+  lines.push("# 智适应出题要求\n- 每道题前标一行【针对：维度/考点】\n- 不要重复上面列出的已出题干；换语境、换选项顺序\n- 数据项少于 3 个时先出 3 道 N2 语法诊断题并说明“先摸底”\n- 结尾一句话说明本次出题依据；答案与解析仍放最后，用「—— 答案 ——」隔开");
   return lines.join("\n");
 }
 
@@ -739,7 +739,7 @@ const handler = async (req, res) => {
     }
   }
 
-  // ---------- 自适应出题学情 ----------
+  // ---------- 智适应出题学情 ----------
   if (req.method === "GET" && url.pathname === "/api/exam/context") {
     const raw = String(yktStudent || url.searchParams.get("student") || "").slice(0, 64);
     if (!raw) return json(res, 200, { hasData: false });

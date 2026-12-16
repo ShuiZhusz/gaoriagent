@@ -76,10 +76,10 @@
     })
     .catch((e) => console.error(e));
 
-  /* ---------- 自适应出题：顶部学情条 ---------- */
+  /* ---------- 智适应出题：顶部学情条 ---------- */
   const examBar = document.createElement("div");
   examBar.id = "examBar";
-  examBar.style.cssText = "margin:8px 16px 0;padding:8px 12px;border-radius:10px;background:#e6fffb;border:1px solid #99f6e4;color:#0f766e;font-size:12.5px;line-height:1.6;display:none";
+  examBar.style.cssText = "margin:8px 16px 0;padding:8px 12px;border-radius:10px;background:#fff1f2;border:1px solid #fecdd3;color:#9f1239;font-size:12.5px;line-height:1.6;display:none";
   document.querySelector(".app").insertBefore(examBar, messagesEl);
 
   async function loadExamContext() {
@@ -92,7 +92,7 @@
       const label = { grammar: "语法", vocab: "词汇", register: "语体", reading: "阅读", output: "输出", engagement: "投入" };
       if (!d.hasData) {
         examBar.style.display = "block";
-        examBar.textContent = "学情：暂无学习记录，先出 N2 基础诊断题；绑定学号后可按你的历史自适应出题。";
+        examBar.textContent = "学情：暂无学习记录，先出 N2 基础诊断题；绑定学号后可按你的历史智适应出题。";
         return;
       }
       const weak = (d.weak || []).map((w) => `${label[w.key] || w.label} ${w.value}`).join(" · ");

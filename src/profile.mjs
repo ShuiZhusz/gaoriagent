@@ -213,7 +213,7 @@ export function profileFor(studentId, { aliases = [] } = {}) {
   return prof;
 }
 
-/** 最近的学习事件（用于自适应出题的记忆） */
+/** 最近的学习事件（用于智适应出题的记忆） */
 export function recentEvents(studentId, { aliases = [], limit = 30, types = [] } = {}) {
   const ids = new Set([studentId, ...aliases].filter(Boolean));
   return readEvents()
