@@ -30,7 +30,7 @@ import {
   addClass, renameClass, removeClass, bindStudent, unbindByPlatform, removeStudent,
   upsertStudent, importRoster,
 } from "./roster.mjs";
-import { appendEvent, parseWritingScore, profileFor, demoNames } from "./profile.mjs";
+import { appendEvent, parseWritingScore, profileFor, demoNames, recentEvents, appendAsked, recentAsked } from "./profile.mjs";
 import { SCENARIOS, scenarioById, simSystem } from "./scenarios.mjs";
 import { transcribe, synthesize, assess, voiceInfo } from "./voice/index.mjs";
 import crypto from "node:crypto";
@@ -42,6 +42,53 @@ const DATA = path.join(ROOT, "data");
 const PORT = Number(process.env.PORT || 8899);
 const HOST = process.env.HOST || "0.0.0.0";
 const RL_PER_MIN = Number(process.env.RATE_LIMIT || 60);
+
+
+const DIM_LABEL = { grammar: "语法精确度", vocab: "词汇丰富度", register: "语体适切", reading: "阅读理解", output: "输出能力", engagement: "学习投入" };
+
+// 给「自适应出题」准备学情：画像 + 近期错题 + 最近出过的题（读自持久化 events，天然记忆）
+function examContextInfo(ident, studentNo) {
+  const aliases = ident && ident.platformId ? [ident.platformId] : [];
+  const prof = profileFor(studentNo, { aliases });
+  const recent = recentEvents(studentNo, { aliases, limit: 40, types: ["practice"] });
+  const wrong = recent.filter((e) => e.correct === false).slice(0, 8);
+  const asked = recent.filter((e) => e.topic).slice(0, 8);
+  const dims = prof.dims || {};
+  const valuedAll = Object.entries(dims)
+    .filter(([, v]) => typeof v === "number")
+    .sort((a, b) => a[1] - b[1])
+    .map(([k, v]) => ({ key: k, label: DIM_LABEL[k] || k, value: v }));
+  // 出题只针对可训练的能力维度：engagement（投入）不参与
+  const valued = valuedAll.filter((x) => x.key !== "engagement");
+  const askedLog = recentAsked(studentNo, { aliases, limit: 8 });
+  return {
+    hasData: valued.length > 0 || recent.length > 0,
+    student: studentNo,
+    dims,
+    stats: prof.stats || {},
+    weak: (valued.length ? valued : valuedAll).slice(0, 3),
+    wrong: wrong.map((e) => ({ ts: e.ts, topic: String(e.topic || "").replace(/\s+/g, " ").slice(0, 120) })),
+    asked: [...askedLog.map((e) => ({ ts: e.ts, topic: String(e.topic || "") })),
+             ...asked.map((e) => ({ ts: e.ts, topic: String(e.topic || "").replace(/\s+/g, " ").slice(0, 100) }))]
+      .slice(0, 8),
+  };
+}
+
+function examContextText(info) {
+  if (!info.hasData) {
+    return `# 学情
+该生暂无学习记录（或尚未绑定学号）。本次按 N2 出 3 道基础语法选择题，开头提示“先摸底，做完后会更新学情”，并提醒绑定身份后可获得更准的自适应出题。`;
+  }
+  const lines = ["# 学情（系统根据该生已记录的学习数据自动生成；这是出题依据，不要原样复述后台字段）"];
+  lines.push("六维：" + Object.entries(info.dims).map(([k, v]) => `${DIM_LABEL[k] || k} ${typeof v === "number" ? v : "—"}`).join("、"));
+  const s = info.stats || {};
+  lines.push(`统计：问答 ${s.turns ?? 0} 次，活跃 ${s.days ?? 0} 天，练习正确率 ${s.accuracy == null ? "—" : s.accuracy + "%"}，写作均分 ${s.writingAvg == null ? "—" : s.writingAvg}`);
+  if (info.weak.length) lines.push("薄弱维度（数值越低越需要练，出题优先覆盖）：" + info.weak.map((w) => `${w.label} ${w.value}`).join("、"));
+  if (info.wrong.length) lines.push("近期错题（优先出同类考点）:\n" + info.wrong.map((w) => "- " + w.topic).join("\n"));
+  if (info.asked.length) lines.push("最近出过的题（避免重复这些题干，换新句子）:\n" + info.asked.map((w) => "- " + w.topic).join("\n"));
+  lines.push("# 自适应出题要求\n- 每道题前标一行【针对：维度/考点】\n- 不要重复上面列出的已出题干；换语境、换选项顺序\n- 数据项少于 3 个时先出 3 道 N2 语法诊断题并说明“先摸底”\n- 结尾一句话说明本次出题依据；答案与解析仍放最后，用「—— 答案 ——」隔开");
+  return lines.join("\n");
+}
 
 // ---------- 知识库 ----------
 const corpusPath = path.join(DATA, "corpus.json");
@@ -334,7 +381,8 @@ const handler = async (req, res) => {
     const message = String(payload.message || "").trim();
     if (!message) return json(res, 400, { error: "消息不能为空" });
 
-    const studentId = resolveStudent(String(yktStudent || payload.student || "")).studentNo;
+    const ident = resolveStudent(String(yktStudent || payload.student || ""));
+    const studentId = ident.studentNo;
     const apiKey = String(req.headers["x-llm-key"] || "").trim();
     const baseUrl = safeBaseUrl(req.headers["x-llm-base"]);
     const model = String(req.headers["x-llm-model"] || "").trim();
@@ -343,7 +391,8 @@ const handler = async (req, res) => {
     const lesson = Number(payload.lesson) || (agent.retrieval ? detectLesson(message) : 0);
     const found = agent.retrieval ? retriever.search(message, { topK: 6, lesson }) : [];
 
-    const messages = buildMessages({ agent, message, history, hits: found, mode: payload.mode, lesson, length: payload.length });
+    const extraSystem = agent.id === "exam" ? examContextText(examContextInfo(ident, studentId)) : "";
+    const messages = buildMessages({ agent, message, history, hits: found, mode: payload.mode, lesson, length: payload.length, extraSystem });
 
     res.writeHead(200, {
       "Content-Type": "text/event-stream; charset=utf-8",
@@ -386,6 +435,9 @@ const handler = async (req, res) => {
         });
 
         if (studentId && !err) {
+          if (agent.id === "exam" || agent.id === "practice") {
+            appendAsked(studentId, agent.id, message.slice(0, 80) + " ／ " + String(text).replace(/\s+/g, " ").slice(0, 160)).catch(() => {});
+          }
           if (agent.id === "read") {
             appendEvent({ student: studentId, type: "read", mode: payload.mode || "", lesson }).catch(() => {});
           } else if (agent.id === "write") {
@@ -685,6 +737,53 @@ const handler = async (req, res) => {
         return json(res, 400, { error: String(e.message || e) });
       }
     }
+  }
+
+  // ---------- 自适应出题学情 ----------
+  if (req.method === "GET" && url.pathname === "/api/exam/context") {
+    const raw = String(yktStudent || url.searchParams.get("student") || "").slice(0, 64);
+    if (!raw) return json(res, 200, { hasData: false });
+    const ident = resolveStudent(raw);
+    return json(res, 200, examContextInfo(ident, ident.studentNo));
+  }
+
+  // ---------- 教师端：全班画像总览 ----------
+  if (req.method === "GET" && url.pathname === "/api/admin/profiles") {
+    if (!adminAuthed(req)) return json(res, 401, { error: "未登录或登录已过期" });
+    let events = [];
+    try {
+      const text = await fsp.readFile(path.join(DATA, "events.jsonl"), "utf8");
+      for (const line of text.split("\n")) {
+        if (!line.trim()) continue;
+        try { events.push(JSON.parse(line)); } catch { /* ignore */ }
+      }
+    } catch { /* 没有事件文件也没关系 */ }
+    const ids = new Set();
+    for (const e of events) if (e.student && !String(e.student).startsWith("demo")) ids.add(e.student);
+    for (const s of loadStudents()) if (s.studentNo || s.platformId) ids.add(s.studentNo || s.platformId);
+    const cls = loadClasses();
+    const seen = new Set();
+    const list = [];
+    for (const id of ids) {
+      const rec = findByIdentity(id);
+      const sid = rec ? rec.studentNo : id;
+      if (seen.has(sid)) continue;
+      seen.add(sid);
+      const prof = profileFor(sid, { aliases: rec && rec.platformId ? [rec.platformId] : [] });
+      const top = (prof.directions || [])[0] || null;
+      list.push({
+        student: sid,
+        name: rec ? rec.name : "",
+        platformId: rec ? rec.platformId : id,
+        classId: rec ? rec.classId : "",
+        className: rec ? (cls.find((x) => x.id === rec.classId)?.name || "") : "",
+        dims: prof.dims,
+        stats: prof.stats,
+        top: top ? { name: top.name, fit: top.fit } : null,
+      });
+    }
+    list.sort((a, b) => (b.stats.turns || 0) - (a.stats.turns || 0));
+    return json(res, 200, { students: list });
   }
 
   // ---------- 学习画像 / 判题 ----------

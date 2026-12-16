@@ -76,6 +76,33 @@
     })
     .catch((e) => console.error(e));
 
+  /* ---------- 自适应出题：顶部学情条 ---------- */
+  const examBar = document.createElement("div");
+  examBar.id = "examBar";
+  examBar.style.cssText = "margin:8px 16px 0;padding:8px 12px;border-radius:10px;background:#e6fffb;border:1px solid #99f6e4;color:#0f766e;font-size:12.5px;line-height:1.6;display:none";
+  document.querySelector(".app").insertBefore(examBar, messagesEl);
+
+  async function loadExamContext() {
+    if (AGENT_ID !== "exam") return;
+    try {
+      const hasS = /(?:^|[?&])s=/.test(location.search);
+      const q = hasS ? location.search : `?student=${encodeURIComponent(STUDENT_ID)}`;
+      const r = await fetch(`/api/exam/context${q}`);
+      const d = await r.json();
+      const label = { grammar: "语法", vocab: "词汇", register: "语体", reading: "阅读", output: "输出", engagement: "投入" };
+      if (!d.hasData) {
+        examBar.style.display = "block";
+        examBar.textContent = "学情：暂无学习记录，先出 N2 基础诊断题；绑定学号后可按你的历史自适应出题。";
+        return;
+      }
+      const weak = (d.weak || []).map((w) => `${label[w.key] || w.label} ${w.value}`).join(" · ");
+      const s = d.stats || {};
+      examBar.style.display = "block";
+      examBar.textContent = `学情：薄弱维度 ${weak || "—"}｜练习正确率 ${s.accuracy == null ? "—" : s.accuracy + "%"}｜近期错题 ${(d.wrong || []).length} 条｜出题会优先覆盖这些考点，并避开最近出过的题`;
+    } catch { /* ignore */ }
+  }
+  loadExamContext();
+
   /* ---------- 模式 / 长度 ---------- */
   function bindModeChips() {
     modeBar.querySelectorAll(".chip").forEach((chip) => {

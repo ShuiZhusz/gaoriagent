@@ -181,6 +181,84 @@
     }
   });
 
+
+  /* ---------- 教师端：全班画像总览 ---------- */
+  const ADMIN_TOKEN_KEY = "gaori-admin-token";
+
+  async function getAdminToken() {
+    let t = "";
+    try { t = sessionStorage.getItem(ADMIN_TOKEN_KEY) || ""; } catch { /* ignore */ }
+    while (!t) {
+      const pass = prompt("请输入教师后台密码：");
+      if (pass === null) return "";
+      const r = await fetch("/api/admin/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ user: "admin", pass }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { alert(d.error || "登录失败"); continue; }
+      t = d.token;
+      try { sessionStorage.setItem(ADMIN_TOKEN_KEY, t); } catch { /* ignore */ }
+    }
+    return t;
+  }
+
+  function renderTeacher(list) {
+    if (!list || !list.length) {
+      $("#teacherBody").innerHTML = `<div style="color:var(--ink-3);font-size:13px">还没有学生画像数据。学生用过智能体并绑定学号后会出现在这里。</div>`;
+      return;
+    }
+    const dimCell = (d) => DIMS.map(([id, label]) =>
+      `<span style="white-space:nowrap;font-size:11.5px;margin-right:6px;color:${typeof d[id] === "number" ? "#1b2333" : "#b0b7c6"}">${label.slice(0, 2)} ${typeof d[id] === "number" ? d[id] : "—"}</span>`
+    ).join("");
+    $("#teacherBody").innerHTML =
+      `<table style="width:100%;border-collapse:collapse;font-size:12.5px">
+        <thead><tr>
+          <th style="text-align:left;padding:6px 8px;border-bottom:1px solid #eef2fa">学生</th>
+          <th style="text-align:left;padding:6px 8px;border-bottom:1px solid #eef2fa">班级</th>
+          <th style="text-align:left;padding:6px 8px;border-bottom:1px solid #eef2fa">六维</th>
+          <th style="text-align:left;padding:6px 8px;border-bottom:1px solid #eef2fa">问答</th>
+          <th style="text-align:left;padding:6px 8px;border-bottom:1px solid #eef2fa">首选方向</th>
+        </tr></thead><tbody>` +
+      list.map((s) => `<tr>
+        <td style="padding:6px 8px;border-bottom:1px solid #f0f3f9;white-space:nowrap">
+          ${s.name ? `<b>${esc(s.name)}</b> ` : ""}<span style="color:#5b6478">${esc(s.student)}</span>
+        </td>
+        <td style="padding:6px 8px;border-bottom:1px solid #f0f3f9;white-space:nowrap">${esc(s.className || "—")}</td>
+        <td style="padding:6px 8px;border-bottom:1px solid #f0f3f9">${dimCell(s.dims || {})}</td>
+        <td style="padding:6px 8px;border-bottom:1px solid #f0f3f9">${s.stats?.turns ?? 0}</td>
+        <td style="padding:6px 8px;border-bottom:1px solid #f0f3f9;white-space:nowrap">${s.top ? `${esc(s.top.name)} ${s.top.fit}%` : "—"}
+          <button class="mini" data-view-student="${esc(s.student)}" style="margin-left:6px">查看</button></td>
+      </tr>`).join("") + `</tbody></table>`;
+    $("#teacherBody").querySelectorAll("[data-view-student]").forEach((b) => {
+      b.addEventListener("click", () => {
+        load(b.dataset.viewStudent);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+    });
+  }
+
+  $("#teacherBtn").addEventListener("click", async () => {
+    const panel = $("#teacherPanel");
+    if (!panel.hidden) { panel.hidden = true; return; }
+    let token = await getAdminToken();
+    if (!token) return;
+    let r = await fetch("/api/admin/profiles", { headers: { Authorization: "Bearer " + token } });
+    if (r.status === 401) {
+      try { sessionStorage.removeItem(ADMIN_TOKEN_KEY); } catch { /* ignore */ }
+      token = await getAdminToken();
+      if (!token) return;
+      r = await fetch("/api/admin/profiles", { headers: { Authorization: "Bearer " + token } });
+    }
+    if (!r.ok) { alert("读取失败：" + r.status); return; }
+    const d = await r.json();
+    renderTeacher(d.students || []);
+    panel.hidden = false;
+    panel.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+  $("#teacherClose").addEventListener("click", () => { $("#teacherPanel").hidden = true; });
+
   /* ---------- 示例学生 ---------- */
   fetch("/api/profile/demo")
     .then((r) => r.json())

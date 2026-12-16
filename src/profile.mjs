@@ -212,3 +212,39 @@ export function profileFor(studentId, { aliases = [] } = {}) {
   prof.directions = matchDirections(prof.dims);
   return prof;
 }
+
+/** 最近的学习事件（用于自适应出题的记忆） */
+export function recentEvents(studentId, { aliases = [], limit = 30, types = [] } = {}) {
+  const ids = new Set([studentId, ...aliases].filter(Boolean));
+  return readEvents()
+    .filter((e) => ids.has(e.student) && (!types.length || types.includes(e.type)))
+    .sort((a, b) => String(b.ts).localeCompare(String(a.ts)))
+    .slice(0, limit);
+}
+
+// 出题记忆：单独一个文件，避免污染画像统计
+const ASKED = path.join(DATA, "asked.jsonl");
+
+export async function appendAsked(student, agent, topic) {
+  try {
+    await fsp.appendFile(
+      ASKED,
+      JSON.stringify({ ts: new Date().toISOString(), student, agent, topic: String(topic || "").replace(/\s+/g, " ").slice(0, 240) }) + "\n",
+      "utf8",
+    );
+  } catch { /* ignore */ }
+}
+
+export function recentAsked(studentId, { aliases = [], limit = 8 } = {}) {
+  try {
+    const ids = new Set([studentId, ...aliases].filter(Boolean));
+    const lines = fs.readFileSync(ASKED, "utf8").split("\n").filter(Boolean);
+    return lines
+      .map((l) => { try { return JSON.parse(l); } catch { return null; } })
+      .filter((e) => e && ids.has(e.student))
+      .slice(-limit)
+      .reverse();
+  } catch {
+    return [];
+  }
+}

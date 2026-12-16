@@ -46,6 +46,13 @@
   </div>
 
   <div class="demo-row" id="demoRow"></div>
+  <div style="display:flex;justify-content:flex-end;margin-bottom:10px">
+    <button class="mini" id="teacherBtn">教师查看全班画像</button>
+  </div>
+  <section id="teacherPanel" class="card" hidden style="margin-bottom:12px">
+    <h2>全班画像总览 <button class="mini" id="teacherClose" style="float:right;font-weight:400">收起</button></h2>
+    <div id="teacherBody" style="overflow:auto"></div>
+  </section>
 
   <div id="loading" class="card">正在读取你的学习数据…</div>
 
