@@ -272,6 +272,7 @@ const handler = async (req, res) => {
 
   // 有正式证书的域名一律走 HTTPS；IP 访问保持原样（自签证书只给应急用）
   const isHttps = Boolean(req.socket.encrypted);
+  if (isHttps) res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
   const hostOnly = String(req.headers.host || "").split(":")[0];
   const isIp = /^\d{1,3}(\.\d{1,3}){3}$/.test(hostOnly);
   if (!isHttps && hostOnly && !isIp) {
