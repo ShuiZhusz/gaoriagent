@@ -69,6 +69,25 @@
          -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent; }
   @keyframes p { 50% { box-shadow:0 0 0 14px rgba(220,38,38,.14); } }
   .tip { font-size:12px; color:var(--dim); margin-top:8px; }
+
+  /* ---------- 剧情画面 & 通关攻略 ---------- */
+  .scene { position:sticky; top:56px; z-index:9; border-radius:16px; overflow:hidden; border:1px solid var(--line); background:#0e1626; margin-bottom:10px; box-shadow:0 10px 30px rgba(0,0,0,.28); }
+  .scene[hidden] { display:none; }
+  .scene-img { width:100%; height:clamp(150px, 27vw, 250px); object-fit:cover; display:block; opacity:0; transition:opacity .4s ease; }
+  .scene-img.show { opacity:1; }
+  .scene-cap { position:absolute; left:0; right:0; bottom:0; padding:22px 14px 9px; display:flex; align-items:baseline; gap:8px; font-size:12px; color:#cbd5e1; background:linear-gradient(180deg, transparent, rgba(4,8,20,.85)); }
+  .scene-cap .st { color:#fbbf24; font-weight:700; }
+  .scene-cap b { font-size:14px; color:#fff; }
+  .scene-cap .phase { margin-left:auto; color:#94a3b8; font-size:11.5px; }
+  .guide { border:1px solid #2a3a5e; border-radius:14px; background:#101a30; padding:10px 12px; margin-bottom:12px; }
+  .guide[hidden] { display:none; }
+  .guide-head { display:flex; align-items:center; gap:8px; font-size:12.5px; color:#fbbf24; }
+  .guide-head .gh-stage { color:#9fb0cc; font-weight:400; }
+  .guide-head button { margin-left:auto; background:none; border:1px solid var(--line); color:#9fb0cc; border-radius:8px; font-size:11px; padding:2px 8px; cursor:pointer; font-family:inherit; }
+  .guide-body { margin-top:7px; font-size:12.5px; line-height:1.75; color:#dbe4f5; }
+  .guide-body .jp { color:#a5b4fc; margin-top:3px; }
+  .guide-body .goal { color:#8ea0c0; margin-top:6px; font-size:11.5px; }
+  @media (max-width:640px){ .scene { top:52px; } .scene-img { height:clamp(120px, 32vw, 190px); } }
 </style>
 </head>
 <body>
@@ -89,6 +108,25 @@
         <button class="btn ghost" id="endBtn">结束并复盘</button>
         <button class="btn ghost" id="quitBtn">退出</button>
       </span>
+    </div>
+    <div class="scene" id="scene" hidden>
+      <img class="scene-img" id="sceneImg" alt="" />
+      <div class="scene-cap">
+        <span class="st" id="sceneStage">阶段 1/6</span>
+        <b id="sceneName">开场寒暄</b>
+        <span class="phase" id="scenePhase"></span>
+      </div>
+    </div>
+    <div class="guide" id="guide" hidden>
+      <div class="guide-head">
+        <span>🎯 通关攻略</span><span class="gh-stage" id="guideStage"></span>
+        <button id="guideToggle" type="button">收起</button>
+      </div>
+      <div class="guide-body" id="guideBody">
+        <div id="guideTip"></div>
+        <div class="jp" id="guidePhrase"></div>
+        <div class="goal">本关目标：交期提前两周 · 单价下调 3% · 保留华东独家代理</div>
+      </div>
     </div>
     <div class="chat" id="chat"></div>
     <div class="micbar">

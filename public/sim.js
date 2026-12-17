@@ -7,11 +7,91 @@
   const library = $("#library");
   const modal = $("#modal");
 
-  const state = { sc: null, mode: "", busy: false, recording: false, ctx: null, stream: null, proc: null, chunks: [], started: 0, timer: null, history: [] };
+  const state = { sc: null, mode: "", busy: false, recording: false, ctx: null, stream: null, proc: null, chunks: [], started: 0, timer: null, history: [], stage: 0, ending: "" };
 
   const STUDENT_ID = (() => {
     try { return localStorage.getItem("gaori-sid") || "s-anon"; } catch { return "s-anon"; }
   })();
+
+  /* ---------- 跨境谈判：固定剧情画面（S1–S6 / E1–E3），视频暂不做 ---------- */
+  const SCENE_SET = {
+    negotiation: {
+      base: "/img/sim/negotiation/",
+      stages: [
+        { img: "s1.jpg", tip: "先别急着谈条件。寒暄、递名片，感谢对方抽时间；用郑重体，把气氛放暖。", phrase: "「本日はお忙しいところ、お時間をいただきありがとうございます。」" },
+        { img: "s2.jpg", tip: "先感谢长期合作，再摆事实：交期多次延误、客户已投诉。对事不对人，不指责对方。", phrase: "「長年のご取引に感謝しております。最近の納期遅延について、少しご相談させていただければと思います。」" },
+        { img: "s3.jpg", tip: "一次说清三个目标：交期提前 2 周、单价下调 3%、保留华东独家代理。先提最重要的一条，并给出理由。", phrase: "「納期を二週間前倒ししていただけないでしょうか。」" },
+        { img: "s4.jpg", tip: "被拒绝先别争。复述对方难处表示理解，再问“卡在哪里”，把“不行”变成“什么条件下可以”。", phrase: "「ご事情は承知しました。どのあたりが難しいのか、教えていただけますか。」" },
+        { img: "s5.jpg", tip: "用可以换的东西换想要的：加量/长约换降价，分批交付换交期。每次让步都要换回一点。", phrase: "「発注量を増やす代わりに、単価を３％下げていただくことは可能でしょうか。」" },
+        { img: "s6.jpg", tip: "复述三点共识，确认数量与时间表，说明会把要点书面发过去；最后郑重致谢。", phrase: "「それでは、納期・価格・代理店の三点を確認させていただきます。」" },
+      ],
+      endings: { success: "e1.jpg", partial: "e2.jpg", fail: "e3.jpg" },
+    },
+  };
+
+  const sceneEl = $("#scene");
+  const sceneImg = $("#sceneImg");
+  const guideEl = $("#guide");
+
+  let sceneSwapTimer = null;
+  function showScene(src) {
+    if (!sceneImg) return;
+    if (sceneImg.dataset.src === src) return;
+    sceneImg.dataset.src = src;
+    sceneImg.classList.remove("show");
+    clearTimeout(sceneSwapTimer);
+    sceneSwapTimer = setTimeout(() => {
+      const pre = new Image();
+      pre.onload = () => { sceneImg.src = src; requestAnimationFrame(() => sceneImg.classList.add("show")); };
+      pre.onerror = () => { sceneImg.src = src; sceneImg.classList.add("show"); };
+      pre.src = src;
+    }, 180);
+  }
+
+  function preloadSceneSet(set) {
+    if (!set) return;
+    [...set.stages.map((s) => s.img), ...Object.values(set.endings)].forEach((f) => { const i = new Image(); i.src = set.base + f; });
+  }
+
+  function setStage(n, force) {
+    const set = state.sc && SCENE_SET[state.sc.id];
+    if (!set) return;
+    const count = set.stages.length;
+    const num = Math.max(1, Math.min(count, Number(n) || 1));
+    if (!force && num < state.stage) return; // 阶段只前进不回退
+    state.stage = num;
+    const st = set.stages[num - 1];
+    showScene(set.base + st.img);
+    const name = state.sc.stages[num - 1] || "";
+    $("#sceneStage").textContent = `阶段 ${num}/${count}`;
+    $("#sceneName").textContent = name;
+    $("#scenePhase").textContent = "谈判现场";
+    $("#guideStage").textContent = `· ${name}`;
+    $("#guideTip").textContent = st.tip;
+    $("#guidePhrase").textContent = st.phrase;
+  }
+
+  function showEnding(text, final) {
+    const set = state.sc && SCENE_SET[state.sc.id];
+    if (!set) return;
+    const m = text.match(/任务完成度\s*[：:]?\s*(\d{1,3})\s*\/\s*100/);
+    if (!m && !final) return; // 等分数打完整再切结局，避免闪图
+    const score = m ? Number(m[1]) : null;
+    const kind = score == null ? "partial" : score >= 80 ? "success" : score >= 55 ? "partial" : "fail";
+    state.ending = kind;
+    showScene(set.base + set.endings[kind]);
+    $("#sceneStage").textContent = "任务复盘";
+    $("#sceneName").textContent = kind === "success" ? "达成目标" : kind === "partial" ? "部分达成" : "未达成";
+    $("#scenePhase").textContent = score == null ? "" : `完成度 ${score}/100`;
+    guideEl.hidden = true;
+  }
+
+  $("#guideToggle").addEventListener("click", () => {
+    const body = $("#guideBody");
+    const hide = body.style.display !== "none";
+    body.style.display = hide ? "none" : "";
+    $("#guideToggle").textContent = hide ? "展开" : "收起";
+  });
 
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const scroll = () => { chat.scrollTop = chat.scrollHeight; window.scrollTo(0, document.body.scrollHeight); };
@@ -63,6 +143,22 @@
     state.history = [];
     $("#scName").textContent = sc.name;
     renderDots(0, sc.stages.length);
+    const set = SCENE_SET[sc.id];
+    state.stage = 0;
+    state.ending = "";
+    if (set) {
+      sceneEl.hidden = false;
+      guideEl.hidden = false;
+      $("#guideBody").style.display = "";
+      $("#guideToggle").textContent = "收起";
+      sceneImg.dataset.src = "";
+      sceneImg.classList.remove("show");
+      preloadSceneSet(set);
+      setStage(1, true);
+    } else {
+      sceneEl.hidden = true;
+      guideEl.hidden = true;
+    }
     scroll();
     send({ text: `（开始任务：${sc.name}）` });
   }
@@ -72,6 +168,8 @@
     session.hidden = true;
     library.hidden = false;
     chat.innerHTML = "";
+    state.stage = 0;
+    state.ending = "";
   });
   $("#endBtn").addEventListener("click", () => {
     if (state.busy) return;
@@ -312,6 +410,7 @@
     } finally {
       state.busy = false;
       if (full.trim()) {
+        if (full.includes("【复盘】")) showEnding(full, true);
         state.history.push({ role: "user", content: payload.text || meEl?.textContent || "" });
         state.history.push({ role: "assistant", content: full });
       }
@@ -331,6 +430,7 @@
     const review = text.match(/【复盘】([\s\S]*)$/);
 
     if (review) {
+      showEnding(text, false);
       const body = review[1]
         .split("\n")
         .map((l) => l.trim())
@@ -350,6 +450,9 @@
     bub.innerHTML =
       `<div>${esc(ja)}</div>` +
       (tip ? `<div class="hint">💡 提示（中文）：${esc(tip)}</div>` : "");
-    if (stage && state.sc) renderDots(Number(stage), state.sc.stages.length);
+    if (stage && state.sc) {
+      renderDots(Number(stage), state.sc.stages.length);
+      setStage(Number(stage));
+    }
   }
 })();
