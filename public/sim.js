@@ -126,6 +126,7 @@
     $("#bGoal").textContent = sc.goal;
     $("#bStages").textContent = sc.stages.map((s, i) => `${i + 1}.${s}`).join("　");
     $("#bDims").textContent = sc.scoreDims.join("　");
+    $("#bFocus").textContent = (sc.focus || []).join("；");
     modal.hidden = false;
   }
   $("#bCancel").addEventListener("click", () => (modal.hidden = true));
