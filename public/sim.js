@@ -15,42 +15,201 @@
 
   /* ---------- 跨境谈判：固定剧情画面（S1–S6 / E1–E3），视频暂不做 ---------- */
   const SCENE_SET = {
-    negotiation: {
-      base: "/img/sim/negotiation/",
-      stages: [
-        { img: "s1.jpg", tip: "要解决的问题：让佐藤部长觉得被尊重，愿意继续和你谈下去。\n思路：感谢对方抽时间 → 自我介绍 → 把话题交给对方。", phrase: "轮到你说：感谢对方抽时间，并简单自我介绍（用你自己的话组织日语）。" },
-        { img: "s2.jpg", tip: "要解决的问题：让佐藤明白你为什么而来，并且愿意听下去。\n思路：先肯定长期合作 → 说出交期延误带来的麻烦 → 表示想商量，不指责对方。", phrase: "轮到你说：感谢长期合作，然后说出最近交期延误的问题。" },
-        { img: "s3.jpg", tip: "要解决的问题：把两个请求讲清楚——交期提前两周、单价下调 2%。\n思路：先说最重要的一个 → 给出理由 → 用商量的语气请对方考虑。", phrase: "轮到你说：把交期提前两周（可以再加一句理由）。" },
-        { img: "s4.jpg", tip: "要解决的问题：对方说“难办”时，别让对话卡住。\n思路：先表示理解 → 问清楚难在哪里 → 一起找一个双方都能接受的条件。", phrase: "轮到你说：先表示理解，再问“怎样才能做到”。" },
-        { img: "s5.jpg", tip: "要解决的问题：让对方愿意让步，而你也不白让。\n思路：提出一个交换条件（比如增加订单量、签长期合同）→ 换降价或提前交期。", phrase: "轮到你说：提出一个交换条件——你们能提供什么，希望对方换什么。" },
-        { img: "s6.jpg", tip: "要解决的问题：把谈成的结果确认清楚，避免各说各话。\n思路：复述共识（交期、价格）→ 请对方确认 → 感谢对方。", phrase: "轮到你说：交期和价格这两点，就这样定了。" },
-      ],
-      endings: { success: "e1.jpg", partial: "e2.jpg", fail: "e3.jpg" },
-    },
-  };
+  "negotiation": {
+    "base": "/img/sim/negotiation/",
+    "videoBase": "/video/sim/negotiation/",
+    "guide": true,
+    "phase": "谈判现场",
+    "stages": [
+      {
+        "img": "s1.jpg",
+        "video": "s1.mp4",
+        "tip": "要解决的问题：让佐藤部长觉得被尊重，愿意继续和你谈下去。\n思路：感谢对方抽时间 → 自我介绍 → 把话题交给对方。",
+        "phrase": "轮到你说：感谢对方抽时间，并简单自我介绍（用你自己的话组织日语）。"
+      },
+      {
+        "img": "s2.jpg",
+        "video": "s2.mp4",
+        "tip": "要解决的问题：让佐藤明白你为什么而来，并且愿意听下去。\n思路：先肯定长期合作 → 说出交期延误带来的麻烦 → 表示想商量，不指责对方。",
+        "phrase": "轮到你说：感谢长期合作，然后说出最近交期延误的问题。"
+      },
+      {
+        "img": "s3.jpg",
+        "video": "s3.mp4",
+        "tip": "要解决的问题：把两个请求讲清楚——交期提前两周、单价下调 2%。\n思路：先说最重要的一个 → 给出理由 → 用商量的语气请对方考虑。",
+        "phrase": "轮到你说：把交期提前两周（可以再加一句理由）。"
+      },
+      {
+        "img": "s4.jpg",
+        "video": "s4.mp4",
+        "tip": "要解决的问题：对方说“难办”时，别让对话卡住。\n思路：先表示理解 → 问清楚难在哪里 → 一起找一个双方都能接受的条件。",
+        "phrase": "轮到你说：先表示理解，再问“怎样才能做到”。"
+      },
+      {
+        "img": "s5.jpg",
+        "video": "s5.mp4",
+        "tip": "要解决的问题：让对方愿意让步，而你也不白让。\n思路：提出一个交换条件（比如增加订单量、签长期合同）→ 换降价或提前交期。",
+        "phrase": "轮到你说：提出一个交换条件——你们能提供什么，希望对方换什么。"
+      },
+      {
+        "img": "s6.jpg",
+        "video": "s6.mp4",
+        "tip": "要解决的问题：把谈成的结果确认清楚，避免各说各话。\n思路：复述共识（交期、价格）→ 请对方确认 → 感谢对方。",
+        "phrase": "轮到你说：交期和价格这两点，就这样定了。"
+      }
+    ],
+    "endings": {
+      "success": "e1.jpg",
+      "partial": "e2.jpg",
+      "fail": "e3.jpg"
+    }
+  },
+  "expo": {
+    "base": "/img/sim/expo/",
+    "videoBase": "/video/sim/expo/",
+    "guide": false,
+    "phase": "展会现场",
+    "stages": [
+      {
+        "img": "s1.jpg",
+        "video": "s1.mp4"
+      },
+      {
+        "img": "s2.jpg",
+        "video": "s2.mp4"
+      },
+      {
+        "img": "s3.jpg",
+        "video": "s3.mp4"
+      },
+      {
+        "img": "s4.jpg",
+        "video": "s4.mp4"
+      },
+      {
+        "img": "s5.jpg",
+        "video": "s5.mp4"
+      },
+      {
+        "img": "s6.jpg",
+        "video": "s6.mp4"
+      }
+    ]
+  },
+  "pr": {
+    "base": "/img/sim/pr/",
+    "videoBase": "/video/sim/pr/",
+    "guide": false,
+    "phase": "采访现场",
+    "stages": [
+      {
+        "img": "s1.jpg",
+        "video": "s1.mp4"
+      },
+      {
+        "img": "s2.jpg",
+        "video": "s2.mp4"
+      },
+      {
+        "img": "s3.jpg",
+        "video": "s3.mp4"
+      },
+      {
+        "img": "s4.jpg",
+        "video": "s4.mp4"
+      },
+      {
+        "img": "s5.jpg",
+        "video": "s5.mp4"
+      },
+      {
+        "img": "s6.jpg",
+        "video": "s6.mp4"
+      }
+    ]
+  },
+  "complaint": {
+    "base": "/img/sim/complaint/",
+    "videoBase": "/video/sim/complaint/",
+    "guide": false,
+    "phase": "通话中",
+    "stages": [
+      {
+        "img": "s1.jpg",
+        "video": "s1.mp4"
+      },
+      {
+        "img": "s2.jpg",
+        "video": "s2.mp4"
+      },
+      {
+        "img": "s3.jpg",
+        "video": "s3.mp4"
+      },
+      {
+        "img": "s4.jpg",
+        "video": "s4.mp4"
+      },
+      {
+        "img": "s5.jpg",
+        "video": "s5.mp4"
+      },
+      {
+        "img": "s6.jpg",
+        "video": "s6.mp4"
+      }
+    ]
+  }
+};
 
   const sceneEl = $("#scene");
   const sceneImg = $("#sceneImg");
+  const sceneVideo = $("#sceneVideo");
   const guideEl = $("#guide");
 
   let sceneSwapTimer = null;
-  function showScene(src) {
+  let sceneToken = 0;
+  function showScene(src, videoSrc) {
     if (!sceneImg) return;
-    if (sceneImg.dataset.src === src) return;
+    const vkey = videoSrc || "";
+    if (sceneImg.dataset.src === src && sceneVideo.dataset.src === vkey) return;
     sceneImg.dataset.src = src;
+    sceneVideo.dataset.src = vkey;
     sceneImg.classList.remove("show");
+    sceneVideo.classList.remove("show");
+    try { sceneVideo.pause(); } catch { /* ignore */ }
     clearTimeout(sceneSwapTimer);
+    const token = ++sceneToken;
     sceneSwapTimer = setTimeout(() => {
+      if (token !== sceneToken) return;
       const pre = new Image();
-      pre.onload = () => { sceneImg.src = src; requestAnimationFrame(() => sceneImg.classList.add("show")); };
-      pre.onerror = () => { sceneImg.src = src; sceneImg.classList.add("show"); };
+      pre.onload = () => {
+        if (token !== sceneToken) return;
+        sceneImg.src = src;
+        requestAnimationFrame(() => sceneImg.classList.add("show"));
+      };
+      pre.onerror = () => {};
       pre.src = src;
+      if (videoSrc) {
+        sceneVideo.onplaying = () => {
+          if (token === sceneToken) sceneVideo.classList.add("show");
+        };
+        sceneVideo.src = videoSrc;
+        sceneVideo.currentTime = 0;
+        sceneVideo.load();
+        const p = sceneVideo.play();
+        if (p && p.catch) p.catch(() => {});
+      } else {
+        sceneVideo.onplaying = null;
+        sceneVideo.removeAttribute("src");
+        sceneVideo.load();
+      }
     }, 180);
   }
 
   function preloadSceneSet(set) {
     if (!set) return;
-    [...set.stages.map((s) => s.img), ...Object.values(set.endings)].forEach((f) => { const i = new Image(); i.src = set.base + f; });
+    [...set.stages.map((s) => s.img), ...Object.values(set.endings || {})].forEach((f) => { const i = new Image(); i.src = set.base + f; });
   }
 
   function setStage(n, force) {
@@ -61,14 +220,19 @@
     if (!force && num < state.stage) return; // 阶段只前进不回退
     state.stage = num;
     const st = set.stages[num - 1];
-    showScene(set.base + st.img);
+    showScene(set.base + st.img, st.video ? set.videoBase + st.video : "");
     const name = state.sc.stages[num - 1] || "";
     $("#sceneStage").textContent = `阶段 ${num}/${count}`;
     $("#sceneName").textContent = name;
-    $("#scenePhase").textContent = "谈判现场";
-    $("#guideStage").textContent = `· ${name}`;
-    $("#guideTip").textContent = st.tip;
-    $("#guidePhrase").textContent = st.phrase;
+    $("#scenePhase").textContent = set.phase || "现场";
+    if (set.guide) {
+      $("#guideStage").textContent = `· ${name}`;
+      $("#guideTip").textContent = st.tip || "";
+      $("#guidePhrase").textContent = st.phrase || "";
+    }
+    // 预取下一阶段短视频，切画面时不卡
+    const next = set.stages[num];
+    if (next && next.video) { const v = document.createElement("video"); v.preload = "auto"; v.muted = true; v.src = set.videoBase + next.video; }
   }
 
   function showEnding(text, final) {
@@ -79,7 +243,7 @@
     const score = m ? Number(m[1]) : null;
     const kind = score == null ? "partial" : score >= 80 ? "success" : score >= 55 ? "partial" : "fail";
     state.ending = kind;
-    showScene(set.base + set.endings[kind]);
+    if (set.endings) showScene(set.base + set.endings[kind]);
     $("#sceneStage").textContent = "任务复盘";
     $("#sceneName").textContent = kind === "success" ? "达成目标" : kind === "partial" ? "部分达成" : "未达成";
     $("#scenePhase").textContent = score == null ? "" : `完成度 ${score}/100`;
@@ -149,11 +313,14 @@
     state.ending = "";
     if (set) {
       sceneEl.hidden = false;
-      guideEl.hidden = false;
+      guideEl.hidden = !set.guide;
       $("#guideBody").style.display = "";
       $("#guideToggle").textContent = "收起";
       sceneImg.dataset.src = "";
+      sceneVideo.dataset.src = "";
       sceneImg.classList.remove("show");
+      sceneVideo.classList.remove("show");
+      try { sceneVideo.pause(); } catch { /* ignore */ }
       preloadSceneSet(set);
       setStage(1, true);
     } else {
@@ -171,6 +338,7 @@
     chat.innerHTML = "";
     state.stage = 0;
     state.ending = "";
+    try { sceneVideo.pause(); } catch { /* ignore */ }
   });
   $("#endBtn").addEventListener("click", () => {
     if (state.busy) return;

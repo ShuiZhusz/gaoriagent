@@ -73,7 +73,9 @@
   /* ---------- 剧情画面 & 通关攻略 ---------- */
   .scene { position:sticky; top:56px; z-index:9; border-radius:16px; overflow:hidden; border:1px solid var(--line); background:#0e1626; margin-bottom:10px; box-shadow:0 10px 30px rgba(0,0,0,.28); }
   .scene[hidden] { display:none; }
-  .scene-img { width:100%; height:clamp(150px, 27vw, 250px); object-fit:cover; display:block; opacity:0; transition:opacity .4s ease; }
+  .scene-media { position:relative; width:100%; height:clamp(190px, 38vw, 380px); background:#0e1626; overflow:hidden; }
+  .scene-img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center 30%; display:block; opacity:0; transition:opacity .4s ease; }
+  .scene-video { pointer-events:none; }
   .scene-img.show { opacity:1; }
   .scene-cap { position:absolute; left:0; right:0; bottom:0; padding:22px 14px 9px; display:flex; align-items:baseline; gap:8px; font-size:12px; color:#cbd5e1; background:linear-gradient(180deg, transparent, rgba(4,8,20,.85)); }
   .scene-cap .st { color:#fbbf24; font-weight:700; }
@@ -88,7 +90,7 @@
   .guide-body .jp { color:#a5b4fc; margin-top:3px; }
   #guideTip { white-space: pre-line; }
   .guide-body .goal { color:#8ea0c0; margin-top:6px; font-size:11.5px; }
-  @media (max-width:640px){ .scene { top:52px; } .scene-img { height:clamp(120px, 32vw, 190px); } }
+  @media (max-width:640px){ .scene { top:52px; } .scene-media { height:clamp(150px, 46vw, 240px); } }
 </style>
 </head>
 <body>
@@ -111,7 +113,10 @@
       </span>
     </div>
     <div class="scene" id="scene" hidden>
-      <img class="scene-img" id="sceneImg" alt="" />
+      <div class="scene-media">
+        <img class="scene-img" id="sceneImg" alt="" />
+        <video class="scene-img scene-video" id="sceneVideo" muted loop playsinline preload="metadata"></video>
+      </div>
       <div class="scene-cap">
         <span class="st" id="sceneStage">阶段 1/6</span>
         <b id="sceneName">开场寒暄</b>

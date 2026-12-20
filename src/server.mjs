@@ -151,6 +151,13 @@ const MIME = {
   ".css": "text/css; charset=utf-8",
   ".svg": "image/svg+xml",
   ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+  ".mp4": "video/mp4",
+  ".webm": "video/webm",
+  ".mp3": "audio/mpeg",
+  ".wav": "audio/wav",
   ".ico": "image/x-icon",
   ".json": "application/json; charset=utf-8",
 };
@@ -969,7 +976,27 @@ const handler = async (req, res) => {
     if (file !== PUBLIC && !file.startsWith(PUBLIC + path.sep)) return json(res, 403, { error: "forbidden" });
     try {
       const data = await fsp.readFile(file);
-      res.writeHead(200, { "Content-Type": MIME[path.extname(file).toLowerCase()] || "application/octet-stream", "Cache-Control": "no-cache" });
+      const type = MIME[path.extname(file).toLowerCase()] || "application/octet-stream";
+      const range = req.headers.range;
+      if (range && /^bytes=\d*-\d*$/.test(range)) {
+        const [rs, re] = range.replace("bytes=", "").split("-");
+        const total = data.length;
+        let start = rs === "" ? Math.max(0, total - Number(re || 0)) : Number(rs);
+        let end = rs === "" ? total - 1 : (re === "" ? total - 1 : Math.min(total - 1, Number(re)));
+        if (!Number.isFinite(start) || !Number.isFinite(end) || start > end || start >= total) {
+          res.writeHead(416, { "Content-Range": `bytes */${total}`, "Accept-Ranges": "bytes" });
+          return res.end();
+        }
+        res.writeHead(206, {
+          "Content-Type": type,
+          "Content-Length": end - start + 1,
+          "Content-Range": `bytes ${start}-${end}/${total}`,
+          "Accept-Ranges": "bytes",
+          "Cache-Control": "no-cache",
+        });
+        return res.end(req.method === "HEAD" ? undefined : data.subarray(start, end + 1));
+      }
+      res.writeHead(200, { "Content-Type": type, "Content-Length": data.length, "Accept-Ranges": "bytes", "Cache-Control": "no-cache" });
       return res.end(req.method === "HEAD" ? undefined : data);
     } catch {
       return json(res, 404, { error: "not found" });
