@@ -225,6 +225,7 @@
     $("#sceneStage").textContent = `阶段 ${num}/${count}`;
     $("#sceneName").textContent = name;
     $("#scenePhase").textContent = set.phase || "现场";
+    $("#stageMini").textContent = `阶段 ${num}/${count} · ${name}`;
     if (set.guide) {
       $("#guideStage").textContent = `· ${name}`;
       $("#guideTip").textContent = st.tip || "";
@@ -247,6 +248,7 @@
     $("#sceneStage").textContent = "任务复盘";
     $("#sceneName").textContent = kind === "success" ? "达成目标" : kind === "partial" ? "部分达成" : "未达成";
     $("#scenePhase").textContent = score == null ? "" : `完成度 ${score}/100`;
+    $("#stageMini").textContent = `任务复盘 · ${kind === "success" ? "达成目标" : kind === "partial" ? "部分达成" : "未达成"}${score == null ? "" : ` · ${score}/100`}`;
     guideEl.hidden = true;
   }
 
@@ -311,6 +313,7 @@
     const set = SCENE_SET[sc.id];
     state.stage = 0;
     state.ending = "";
+    document.body.classList.add("immersive");
     if (set) {
       sceneEl.hidden = false;
       guideEl.hidden = !set.guide;
@@ -333,6 +336,7 @@
 
   $("#quitBtn").addEventListener("click", () => {
     if (state.recording) stopRec();
+    document.body.classList.remove("immersive");
     session.hidden = true;
     library.hidden = false;
     chat.innerHTML = "";

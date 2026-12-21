@@ -91,6 +91,35 @@
   #guideTip { white-space: pre-line; }
   .guide-body .goal { color:#8ea0c0; margin-top:6px; font-size:11.5px; }
   @media (max-width:640px){ .scene { top:52px; } .scene-media { height:clamp(150px, 46vw, 240px); } }
+
+  .stage-mini { display:none; }
+
+  /* ---------- 沉浸模式：整个页面都是场景视频 ---------- */
+  body.immersive { background:#05080f; }
+  body.immersive .head, body.immersive .sub { display:none; }
+  body.immersive .wrap { max-width:980px; padding-top:0; padding-bottom:0; }
+  body.immersive .session { position:relative; z-index:2; display:flex; flex-direction:column; min-height:100vh; min-height:100dvh; }
+  body.immersive .scene { position:fixed; inset:0; z-index:0; width:100vw; height:100vh; height:100dvh; margin:0; border:0; border-radius:0; box-shadow:none; background:#000; }
+  body.immersive .scene-media { height:100vh; height:100dvh; }
+  body.immersive .scene-img { object-position:center center; }
+  body.immersive .scene-cap { display:none; }
+  body.immersive .scene::after { content:""; position:absolute; inset:0; pointer-events:none; background:linear-gradient(180deg, rgba(3,6,14,.68) 0%, rgba(3,6,14,.12) 26%, rgba(3,6,14,.16) 50%, rgba(3,6,14,.88) 100%); }
+  body.immersive .session > :not(.scene) { position:relative; z-index:2; }
+  body.immersive .sbar { top:8px; background:rgba(9,15,28,.62); border-color:rgba(255,255,255,.18); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); }
+  body.immersive .stage-mini { display:inline; font-size:12px; color:#e2e8f0; margin-left:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:42vw; }
+  body.immersive .guide { background:rgba(8,16,30,.64); border-color:rgba(255,255,255,.15); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); }
+  body.immersive .bub { background:rgba(10,18,32,.70); border-color:rgba(255,255,255,.15); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); }
+  body.immersive .msg.me .bub { background:rgba(43,41,110,.72); border-color:rgba(129,140,248,.45); }
+  body.immersive .micbar { margin-top:auto; background:linear-gradient(180deg, rgba(5,8,16,0), rgba(5,8,16,.78) 55%); }
+  body.immersive .review { background:rgba(12,20,37,.80); border-color:rgba(255,255,255,.16); }
+  body.immersive .chat { min-height:40vh; }
+  @media (max-width:640px){
+    body.immersive .scene-img { object-fit:contain; }
+    body.immersive .wrap { padding-left:10px; padding-right:10px; }
+    body.immersive .sbar { gap:6px; padding:8px 10px; }
+    body.immersive .stage-mini { display:none; }
+    body.immersive .chat { min-height:32vh; }
+  }
 </style>
 </head>
 <body>
@@ -107,6 +136,7 @@
     <div class="sbar">
       <b id="scName"></b>
       <span class="dots" id="dots"></span>
+      <span class="stage-mini" id="stageMini"></span>
       <span class="sp">
         <button class="btn ghost" id="endBtn">结束并复盘</button>
         <button class="btn ghost" id="quitBtn">退出</button>
