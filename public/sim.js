@@ -168,6 +168,8 @@
   const guideEl = $("#guide");
 
   let sceneSwapTimer = null;
+  let sceneReplayTimer = null;
+  const SCENE_REPLAY_GAP = 15000;
   let sceneToken = 0;
   function showScene(src, videoSrc) {
     if (!sceneImg) return;
@@ -179,6 +181,7 @@
     sceneVideo.classList.remove("show");
     try { sceneVideo.pause(); } catch { /* ignore */ }
     clearTimeout(sceneSwapTimer);
+    clearTimeout(sceneReplayTimer);
     const token = ++sceneToken;
     sceneSwapTimer = setTimeout(() => {
       if (token !== sceneToken) return;
@@ -194,6 +197,18 @@
         sceneVideo.onplaying = () => {
           if (token === sceneToken) sceneVideo.classList.add("show");
         };
+        sceneVideo.onended = () => {
+          if (token !== sceneToken) return;
+          // 播完先淡出回静图，隔 15 秒再重播，避免 3 秒一循环一直闪
+          sceneVideo.classList.remove("show");
+          clearTimeout(sceneReplayTimer);
+          sceneReplayTimer = setTimeout(() => {
+            if (token !== sceneToken) return;
+            sceneVideo.currentTime = 0;
+            const p2 = sceneVideo.play();
+            if (p2 && p2.catch) p2.catch(() => {});
+          }, SCENE_REPLAY_GAP);
+        };
         sceneVideo.src = videoSrc;
         sceneVideo.currentTime = 0;
         sceneVideo.load();
@@ -201,6 +216,7 @@
         if (p && p.catch) p.catch(() => {});
       } else {
         sceneVideo.onplaying = null;
+        sceneVideo.onended = null;
         sceneVideo.removeAttribute("src");
         sceneVideo.load();
       }
@@ -342,6 +358,7 @@
     chat.innerHTML = "";
     state.stage = 0;
     state.ending = "";
+    clearTimeout(sceneReplayTimer);
     try { sceneVideo.pause(); } catch { /* ignore */ }
   });
   $("#endBtn").addEventListener("click", () => {
