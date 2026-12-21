@@ -1012,7 +1012,26 @@ const server = http.createServer(handler);
 const SSL_PORT = Number(process.env.PORT_SSL || 8443);
 if (process.env.SSL_KEY && process.env.SSL_CERT && fs.existsSync(process.env.SSL_KEY) && fs.existsSync(process.env.SSL_CERT)) {
   const httpsMod = await import("node:https");
+  const tlsMod = await import("node:tls");
   const tls = { key: fs.readFileSync(process.env.SSL_KEY), cert: fs.readFileSync(process.env.SSL_CERT) };
+  // 备用证书：有些旧客户端只支持 TLS1.2，而主域名在 TLS1.2 下被 SNI 拦截；
+  // 用 sslip.io 的别名 + 独立证书，让这些客户端也能以 TLS1.2 访问。
+  const altKeyPath = process.env.SSL_ALT_KEY || path.join(path.dirname(process.env.SSL_KEY), "sslip.key");
+  const altCertPath = process.env.SSL_ALT_CERT || path.join(path.dirname(process.env.SSL_CERT), "sslip.cert");
+  if (fs.existsSync(altKeyPath) && fs.existsSync(altCertPath)) {
+    try {
+      const defaultCtx = tlsMod.createSecureContext({ key: fs.readFileSync(process.env.SSL_KEY), cert: fs.readFileSync(process.env.SSL_CERT) });
+      const altCtx = tlsMod.createSecureContext({ key: fs.readFileSync(altKeyPath), cert: fs.readFileSync(altCertPath) });
+      tls.SNICallback = (servername, cb) => {
+        const name = String(servername || "").toLowerCase();
+        if (name === "47-93-222-123.sslip.io") return cb(null, altCtx);
+        return cb(null, defaultCtx);
+      };
+      console.log("备用证书已加载：47-93-222-123.sslip.io");
+    } catch (e) {
+      console.warn("备用证书加载失败：", e.message);
+    }
+  }
   httpsMod.createServer(tls, handler).listen(SSL_PORT, HOST, () => {
     console.log(`HTTPS 已启动  https://<域名或IP>:${SSL_PORT}`);
   });

@@ -50,6 +50,17 @@ node src/server.mjs       # 默认 http://localhost:8899
 python scripts/build_kb.py   # 生成 data/corpus.json
 ```
 
+
+## 备用访问地址（旧设备 / TLS1.2）
+
+未备案域名在 **TLS1.2 + SNI** 的握手会被中间链路重置（`ERR_SSL_PROTOCOL_ERROR` / iOS「已丢失网络连接」），TLS1.3 则正常。老 iPhone、部分麒麟系统浏览器只走 TLS1.2，可用同一台服务器上的备用地址：
+
+```
+https://47-93-222-123.sslip.io/
+```
+
+路径与主域名一致（如 `/sim/`、`/read/`）；该地址有独立 Let's Encrypt 证书，支持 TLS1.2。
+
 ## 目录
 
 ```
