@@ -32,7 +32,7 @@ import {
 } from "./roster.mjs";
 import { appendEvent, parseWritingScore, profileFor, demoNames, recentEvents, appendAsked, recentAsked } from "./profile.mjs";
 import { SCENARIOS, scenarioById, simSystem } from "./scenarios.mjs";
-import { transcribe, synthesize, voiceInfo } from "./voice/index.mjs";
+import { transcribe, voiceInfo } from "./voice/index.mjs";
 import crypto from "node:crypto";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -105,35 +105,6 @@ console.log(`智能体：${AGENT_LIST.map((a) => `/${a.id}/`).join("  ")}`);
 const AUDIO_DIR = path.join(DATA, "audio");
 fs.mkdirSync(AUDIO_DIR, { recursive: true });
 console.log(`语音：${voiceInfo().provider}${voiceInfo().ready ? "" : "（未配置密钥，演示模式）"}`);
-
-function audioFile(text) {
-  const h = crypto.createHash("sha1").update(text).digest("hex").slice(0, 20);
-  return { name: `${h}.mp3`, full: path.join(AUDIO_DIR, `${h}.mp3`) };
-}
-
-const ttsInFlight = new Map(); // 同一句话并发只合成一次
-
-async function ttsToFile(text) {
-  const h = crypto.createHash("sha1").update(text).digest("hex").slice(0, 20);
-  const mp3 = path.join(AUDIO_DIR, `${h}.mp3`);
-  const wav = path.join(AUDIO_DIR, `${h}.wav`);
-  if (fs.existsSync(mp3)) return `/audio/${h}.mp3`;
-  if (fs.existsSync(wav)) return `/audio/${h}.wav`;
-  if (ttsInFlight.has(h)) return ttsInFlight.get(h);
-
-  const job = (async () => {
-    const buf = await synthesize(text);
-    const isWav = buf.length > 4 && buf.toString("ascii", 0, 4) === "RIFF";
-    const full = isWav ? wav : mp3;
-    const tmp = `${full}.${process.pid}.${Date.now()}.tmp`;
-    await fsp.writeFile(tmp, buf);
-    await fsp.rename(tmp, full); // 原子替换，避免读到半截文件
-    return `/audio/${path.basename(full)}`;
-  })().finally(() => ttsInFlight.delete(h));
-
-  ttsInFlight.set(h, job);
-  return job;
-}
 
 // 去掉 WAV 头，得到裸 PCM（讯飞要求 16k/16bit/mono）
 function wavToPcm(buf) {
@@ -569,44 +540,7 @@ const handler = async (req, res) => {
     });
 
     send({ type: "stage", stage: "llm" });
-    const jobs = [];
     let full = "";
-    let jaDone = 0; // 已送去合成的日语字符数
-    let seq = 0;
-
-    // 语音模式下模型输出两段：【日语】朗读用 / 【纠错】中文
-    // 只取【日语】段，且只保留含假名的句子：防止中文被拿去合成/显示
-    const jaOf = (text) => {
-      const m = text.match(/【日语】([\s\S]*?)(?=【|$)/);
-      if (!m) return "";
-      return m[1]
-        .split(/(?<=[。！？!?\n])/)
-        .filter((s) => /[\u3040-\u309f\u30a0-\u30ff]/.test(s))
-        .join("")
-        .trim();
-    };
-
-    const speak = (sentence) => {
-      const idx = seq++;
-      jobs.push(
-        ttsToFile(sentence)
-          .then((audioUrl) => send({ type: "audio", url: audioUrl, index: idx }))
-          .catch((e) => send({ type: "audio_error", index: idx, message: String(e.message || e) })),
-      );
-    };
-
-    const pumpJa = () => {
-      const ja = jaOf(full);
-      let pending = ja.slice(jaDone);
-      let m = pending.match(/^([\s\S]{1,90}?[。！？!?\n])/);
-      while (m) {
-        const s = m[1].trim();
-        pending = pending.slice(m[1].length);
-        jaDone += m[1].length;
-        if (s.replace(/[。！？!?\s]/g, "").length >= 2) speak(s);
-        m = pending.match(/^([\s\S]{1,90}?[。！？!?\n])/);
-      }
-    };
 
     try {
       await streamChat({
@@ -619,12 +553,8 @@ const handler = async (req, res) => {
         onDelta: (d) => {
           full += d;
           send({ type: "delta", text: d });
-          pumpJa();
         },
       });
-      const ja = jaOf(full);
-      if (ja.slice(jaDone).trim().length >= 2) speak(ja.slice(jaDone).trim());
-      await Promise.all(jobs);
       send({ type: "done", ms: Date.now() - started });
     } catch (err) {
       send({ type: "error", message: String(err.message || err) });

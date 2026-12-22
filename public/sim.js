@@ -352,6 +352,7 @@
 
   $("#quitBtn").addEventListener("click", () => {
     if (state.recording) stopRec();
+    if (window.JaTTS) window.JaTTS.stop();
     document.body.classList.remove("immersive");
     session.hidden = true;
     library.hidden = false;
@@ -500,80 +501,23 @@
   document.addEventListener("visibilitychange", () => { if (document.hidden) stopRec(); });
 
 
-  /* ---------- 语音播放：自动播 + 重播按钮 ---------- */
-  const audioQueue = [];
-  let playing = false;
-
-  function enqueueAudio(url) {
-    audioQueue.push(url);
-    if (!playing) playNext();
-  }
-
-  function playNext() {
-    const url = audioQueue.shift();
-    if (!url) { playing = false; return; }
-    playing = true;
-    const a = new Audio(url);
-    a.onended = playNext;
-    a.onerror = playNext;
-    // 浏览器可能拦截自动播放：拦了就静默放弃，页面上的"重播"按钮仍可用
-    const p = a.play();
-    if (p && p.catch) p.catch(() => playNext());
-  }
-
-  function addAudioButton(bub, url) {
+  /* ---------- 浏览器本地语音：重播按钮（自动朗读由 jtts.js 负责） ---------- */
+  function addReplayButton(bub, getText) {
     let row = bub.querySelector(".audio");
     if (!row) {
       row = document.createElement("div");
       row.className = "audio";
       bub.appendChild(row);
     }
+    if (row.dataset.live) return;
+    row.dataset.live = "1";
     const btn = document.createElement("button");
     btn.textContent = "▶ 重播";
     btn.addEventListener("click", () => {
-      audioQueue.length = 0; // 手动重播时清掉排队，避免叠音
-      playing = false;
-      new Audio(url).play().catch(() => {});
+      const t = getText();
+      if (t && window.JaTTS) window.JaTTS.replay(t);
     });
     row.appendChild(btn);
-  }
-
-
-  /* 语音按 index 重排：TTS 完成的先后可能和文本顺序不同，不能按到达顺序播 */
-  function makeAudioOrder() {
-    const pending = new Map();
-    let next = 0;
-    let ended = false;
-    const drain = () => {
-      while (pending.has(next)) {
-        enqueueAudio(pending.get(next));
-        pending.delete(next);
-        next += 1;
-      }
-      if (!ended) return;
-      // 流结束后还有缺号（某句合成失败被跳过）：按剩下的最小 index 依次播
-      while (pending.size) {
-        next = Math.min(...pending.keys());
-        enqueueAudio(pending.get(next));
-        pending.delete(next);
-        next += 1;
-      }
-    };
-    return {
-      add(evt) {
-        const idx = Number.isInteger(evt.index) ? evt.index : pending.size + next;
-        pending.set(idx, evt.url);
-        drain();
-      },
-      skip(index) {
-        if (Number.isInteger(index)) {
-          if (index === next) next += 1;
-          else pending.delete(index);
-        }
-        drain();
-      },
-      end() { ended = true; drain(); },
-    };
   }
 
   /* ---------- 一轮请求 ---------- */
@@ -594,7 +538,8 @@
     const bot = addMsg("bot", `<span style="color:#64748b">…</span>`);
     const bub = bot.querySelector(".bub");
     let full = "";
-    const audioOrder = makeAudioOrder();
+    const ttsStream = window.JaTTS ? window.JaTTS.createStreamer() : null;
+    if (window.JaTTS && window.JaTTS.isBusy && window.JaTTS.isBusy()) window.JaTTS.stop();
 
     try {
       const res = await fetch("/api/speak", {
@@ -624,12 +569,14 @@
           } else if (evt.type === "delta") {
             full += evt.text;
             renderReply(bub, full);
+            if (ttsStream) {
+              const ja = window.JaTTS.extractJa(full);
+              if (ja) {
+                addReplayButton(bub, () => window.JaTTS.extractJa(full));
+                ttsStream.push(full);
+              }
+            }
             scroll();
-          } else if (evt.type === "audio") {
-            addAudioButton(bub, evt.url);
-            audioOrder.add(evt); // 先按 index 排好序，再播
-          } else if (evt.type === "audio_error") {
-            audioOrder.skip(evt.index);
           } else if (evt.type === "error") {
             full += `\n${evt.message}`;
             renderReply(bub, full);
@@ -639,7 +586,7 @@
     } catch (e) {
       bub.innerHTML = `<span style="color:#f87171">出错了：${esc(e.message)}</span>`;
     } finally {
-      audioOrder.end();
+      if (ttsStream) ttsStream.end(full);
       state.busy = false;
       if (full.trim()) {
         if (full.includes("【复盘】")) showEnding(full, true);
