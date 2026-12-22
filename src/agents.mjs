@@ -261,7 +261,7 @@ export const AGENTS = {
   speak: {
     id: "speak",
     name: "高级日语 口语陪练",
-    tag: "实时语音对话 · 逐轮纠错 · 发音评分",
+    tag: "实时语音对话 · 逐轮纠错 · 日语语音回复",
     color: "#7c3aed",
     soft: "#f2ecff",
     retrieval: false,

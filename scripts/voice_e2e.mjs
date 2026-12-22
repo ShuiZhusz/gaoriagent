@@ -32,7 +32,6 @@ const reader = r.body.getReader();
 const dec = new TextDecoder();
 let buf = "";
 let full = "";
-let score = null;
 let audios = 0;
 while (true) {
   const { value, done } = await reader.read();
@@ -46,10 +45,8 @@ while (true) {
     const e = JSON.parse(t.slice(5));
     if (e.type === "delta") full += e.text;
     else if (e.type === "audio") audios += 1;
-    else if (e.type === "score") score = e.score;
     else if (e.type === "transcript") console.log("识别：", e.text);
   }
 }
 console.log("音频段:", audios, "| 耗时:", Date.now() - t0, "ms");
-console.log("评分：", JSON.stringify(score));
 console.log("\n" + full);

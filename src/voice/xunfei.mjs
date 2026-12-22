@@ -8,13 +8,11 @@
 //   XF_API_SECRET=...
 //   XF_IAT_LANG=ja_jp          # 讯飞日语的 language 参数，需在控制台确认
 //   XF_TTS_VCN=x4_lingxiaoxuan_oral   # 日语发音人，需在控制台选好后填
-//   XF_ISE_URL=wss://ise-api.xfyun.cn/v2/open-ise   # 发音评测（可留空则不评测）
 
 import crypto from "node:crypto";
 
 const IAT_URL = "wss://iat-api.xfyun.cn/v2/iat";
 const TTS_URL = "wss://tts-api.xfyun.cn/v2/tts";
-const ISE_URL = "wss://ise-api.xfyun.cn/v2/open-ise";
 
 function cfg() {
   return {

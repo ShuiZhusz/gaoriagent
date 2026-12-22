@@ -32,7 +32,7 @@ import {
 } from "./roster.mjs";
 import { appendEvent, parseWritingScore, profileFor, demoNames, recentEvents, appendAsked, recentAsked } from "./profile.mjs";
 import { SCENARIOS, scenarioById, simSystem } from "./scenarios.mjs";
-import { transcribe, synthesize, assess, voiceInfo } from "./voice/index.mjs";
+import { transcribe, synthesize, voiceInfo } from "./voice/index.mjs";
 import crypto from "node:crypto";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -568,11 +568,6 @@ const handler = async (req, res) => {
         : "",
     });
 
-    // 发音评测与对话并行，谁先好谁先发
-    const scoreJob = pcm.length && transcript.trim()
-      ? assess(pcm, transcript).catch(() => null)
-      : Promise.resolve(null);
-
     send({ type: "stage", stage: "llm" });
     const jobs = [];
     let full = "";
@@ -630,8 +625,6 @@ const handler = async (req, res) => {
       const ja = jaOf(full);
       if (ja.slice(jaDone).trim().length >= 2) speak(ja.slice(jaDone).trim());
       await Promise.all(jobs);
-      const score = await scoreJob;
-      if (score && score.total != null) send({ type: "score", score });
       send({ type: "done", ms: Date.now() - started });
     } catch (err) {
       send({ type: "error", message: String(err.message || err) });

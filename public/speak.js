@@ -269,8 +269,6 @@
             full += evt.text;
             bodyEl.innerHTML = renderReply(full);
             scrollDown();
-          } else if (evt.type === "score") {
-            addScore(studentEl || bot, evt.score);
           } else if (evt.type === "audio") {
             addAudio(bot, evt.url);
             audioOrder.add(evt);
@@ -304,26 +302,6 @@
     messagesEl.appendChild(el);
     scrollDown();
     return el;
-  }
-
-  // 发音评分：总分 + 准确度/流利度/完整度
-  function addScore(el, s) {
-    if (!el || !s || s.total == null) return;
-    const color = (v) => (v >= 80 ? "#10b981" : v >= 60 ? "#f59e0b" : "#ef4444");
-    const bar = (label, v) => `<div class="sc-row"><span>${label}</span>
-        <span class="sc-bar"><i style="width:${Math.max(3, Math.min(100, v))}%;background:${color(v)}"></i></span>
-        <b style="color:${color(v)}">${v}</b></div>`;
-    const rows = [];
-    if (s.accuracy != null) rows.push(bar("准确度", s.accuracy));
-    if (s.fluency != null) rows.push(bar("流利度", s.fluency));
-    if (s.integrity != null) rows.push(bar("完整度", s.integrity));
-    const box = document.createElement("div");
-    box.className = "score";
-    box.innerHTML = `<div class="sc-title">发音评测 · 总分 <b style="color:${color(s.total)}">${s.total}</b>${
-      s.words ? ` <span style="font-weight:400;color:var(--ink-3)">（${s.words} 词）</span>` : ""
-    }</div>${rows.join("")}`;
-    el.querySelector(".bubble").appendChild(box);
-    scrollDown();
   }
 
   function addBot() {

@@ -1,6 +1,5 @@
 // 语音能力统一入口：VOICE_PROVIDER=xunfei | mock
 import * as xunfei from "./xunfei.mjs";
-import { assess as iseAssess } from "./ise.mjs";
 
 export function voiceInfo() {
   const provider = (process.env.VOICE_PROVIDER || "").toLowerCase() || (xunfei.xunfeiReady() ? "xunfei" : "mock");
@@ -9,7 +8,6 @@ export function voiceInfo() {
     ready: provider === "xunfei" ? xunfei.xunfeiReady() : true,
     ttsVoice: process.env.XF_TTS_VCN || "",
     lang: process.env.XF_IAT_LANG || "ja_jp",
-    assess: provider === "xunfei",
   };
 }
 
@@ -46,16 +44,4 @@ export async function synthesize(text) {
   if (p === "xunfei") return xunfei.synthesize(text);
   await new Promise((r) => setTimeout(r, 120));
   return silentWav(Math.min(6, Math.max(0.8, text.length * 0.09)));
-}
-
-/** 发音评测：接了 ISE 就返回四维分数，否则 null（前端只显示语速等可算指标） */
-export async function assess(pcm, refText) {
-  const p = voiceInfo().provider;
-  if (p !== "xunfei" || !String(refText || "").trim()) return null;
-  try {
-    return await iseAssess(pcm, refText);
-  } catch (e) {
-    console.warn("发音评测失败：", e.message);
-    return null;
-  }
 }
