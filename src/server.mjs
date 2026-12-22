@@ -596,7 +596,7 @@ const handler = async (req, res) => {
       jobs.push(
         ttsToFile(sentence)
           .then((audioUrl) => send({ type: "audio", url: audioUrl, index: idx }))
-          .catch((e) => send({ type: "audio_error", message: String(e.message || e) })),
+          .catch((e) => send({ type: "audio_error", index: idx, message: String(e.message || e) })),
       );
     };
 

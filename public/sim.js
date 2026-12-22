@@ -538,6 +538,44 @@
     row.appendChild(btn);
   }
 
+
+  /* 语音按 index 重排：TTS 完成的先后可能和文本顺序不同，不能按到达顺序播 */
+  function makeAudioOrder() {
+    const pending = new Map();
+    let next = 0;
+    let ended = false;
+    const drain = () => {
+      while (pending.has(next)) {
+        enqueueAudio(pending.get(next));
+        pending.delete(next);
+        next += 1;
+      }
+      if (!ended) return;
+      // 流结束后还有缺号（某句合成失败被跳过）：按剩下的最小 index 依次播
+      while (pending.size) {
+        next = Math.min(...pending.keys());
+        enqueueAudio(pending.get(next));
+        pending.delete(next);
+        next += 1;
+      }
+    };
+    return {
+      add(evt) {
+        const idx = Number.isInteger(evt.index) ? evt.index : pending.size + next;
+        pending.set(idx, evt.url);
+        drain();
+      },
+      skip(index) {
+        if (Number.isInteger(index)) {
+          if (index === next) next += 1;
+          else pending.delete(index);
+        }
+        drain();
+      },
+      end() { ended = true; drain(); },
+    };
+  }
+
   /* ---------- 一轮请求 ---------- */
   function addMsg(role, html) {
     const el = document.createElement("div");
@@ -556,6 +594,7 @@
     const bot = addMsg("bot", `<span style="color:#64748b">…</span>`);
     const bub = bot.querySelector(".bub");
     let full = "";
+    const audioOrder = makeAudioOrder();
 
     try {
       const res = await fetch("/api/speak", {
@@ -588,7 +627,9 @@
             scroll();
           } else if (evt.type === "audio") {
             addAudioButton(bub, evt.url);
-            enqueueAudio(evt.url); // 文字一出来就自动播，不用点
+            audioOrder.add(evt); // 先按 index 排好序，再播
+          } else if (evt.type === "audio_error") {
+            audioOrder.skip(evt.index);
           } else if (evt.type === "error") {
             full += `\n${evt.message}`;
             renderReply(bub, full);
@@ -598,6 +639,7 @@
     } catch (e) {
       bub.innerHTML = `<span style="color:#f87171">出错了：${esc(e.message)}</span>`;
     } finally {
+      audioOrder.end();
       state.busy = false;
       if (full.trim()) {
         if (full.includes("【复盘】")) showEnding(full, true);

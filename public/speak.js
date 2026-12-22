@@ -232,6 +232,7 @@
     let full = "";
     let transcript = "";
     let studentEl = null;
+    const audioOrder = makeAudioOrder();
 
     try {
       const res = await fetch("/api/speak", {
@@ -272,9 +273,10 @@
             addScore(studentEl || bot, evt.score);
           } else if (evt.type === "audio") {
             addAudio(bot, evt.url);
-            enqueueAudio(evt.url);
+            audioOrder.add(evt);
           } else if (evt.type === "audio_error") {
             addAudioError(bot, evt.message);
+            audioOrder.skip(evt.index);
           } else if (evt.type === "error") {
             full += `\n【出错了】${evt.message}`;
             bodyEl.innerHTML = renderReply(full);
@@ -288,6 +290,7 @@
       bodyEl.classList.remove("typing");
       bodyEl.innerHTML = `<div class="p">【出错了】${esc(err.message || err)}</div>`;
     } finally {
+      audioOrder.end();
       state.busy = false;
       scrollDown();
     }
@@ -364,6 +367,44 @@
   }
 
   /* ---------- 顺序播放 ---------- */
+
+  /* 语音按 index 重排：TTS 完成的先后可能和文本顺序不同，不能按到达顺序播 */
+  function makeAudioOrder() {
+    const pending = new Map();
+    let next = 0;
+    let ended = false;
+    const drain = () => {
+      while (pending.has(next)) {
+        enqueueAudio(pending.get(next));
+        pending.delete(next);
+        next += 1;
+      }
+      if (!ended) return;
+      // 流结束后还有缺号（某句合成失败被跳过）：按剩下的最小 index 依次播
+      while (pending.size) {
+        next = Math.min(...pending.keys());
+        enqueueAudio(pending.get(next));
+        pending.delete(next);
+        next += 1;
+      }
+    };
+    return {
+      add(evt) {
+        const idx = Number.isInteger(evt.index) ? evt.index : pending.size + next;
+        pending.set(idx, evt.url);
+        drain();
+      },
+      skip(index) {
+        if (Number.isInteger(index)) {
+          if (index === next) next += 1;
+          else pending.delete(index);
+        }
+        drain();
+      },
+      end() { ended = true; drain(); },
+    };
+  }
+
   const audioQueue = [];
   let playing = false;
   function enqueueAudio(url) {
