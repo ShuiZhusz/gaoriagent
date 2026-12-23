@@ -7,7 +7,7 @@
   const library = $("#library");
   const modal = $("#modal");
 
-  const state = { sc: null, mode: "", busy: false, recording: false, history: [], stage: 0, ending: "" };
+  const state = { sc: null, mode: "", busy: false, recording: false, ctx: null, stream: null, proc: null, chunks: [], started: 0, timer: null, history: [], stage: 0, ending: "" };
 
   const STUDENT_ID = (window.GaoriIdentity && window.GaoriIdentity.sid) || (() => {
     try { return localStorage.getItem("gaori-sid") || "s-anon"; } catch { return "s-anon"; }
@@ -351,7 +351,7 @@
   }
 
   $("#quitBtn").addEventListener("click", () => {
-    if (asr) asr.stop();
+    if (state.recording) stopRec();
     if (window.JaTTS) window.JaTTS.stop();
     document.body.classList.remove("immersive");
     session.hidden = true;
@@ -371,28 +371,135 @@
     $("#dots").innerHTML = Array.from({ length: total }, (_, i) => `<span class="dot${i < n ? " on" : ""}"></span>`).join("");
   }
 
-  /* ---------- 语音识别：浏览器 Web Speech API（服务器不做语音识别） ---------- */
-  const micBtn = $("#mic");
-  const asr = window.JaASR
-    ? window.JaASR.attach(micBtn, {
-        canStart: () => !state.busy && !state.recording,
-        onStatus(status, ms) {
-          state.recording = status === "listening";
-          micBtn.classList.toggle("rec", state.recording);
-          if (state.recording) $("#tip").textContent = `正在听… ${(ms / 1000).toFixed(1)}s · 说完松手`;
-          else $("#tip").textContent = "说完松手 · 一次说 1–2 句";
-        },
-        onInterim(text) { if (text) $("#tip").textContent = `识别：${text.slice(-60)}`; },
-        onError(message) { $("#tip").textContent = message; },
-        onResult(text) {
-          $("#tip").textContent = `识别：${text.slice(0, 60)}`;
-          send({ text, voice: true });
-        },
-      })
-    : null;
-  if (!window.JaASR || !window.JaASR.supported) {
-    $("#tip").textContent = "此浏览器不支持语音识别，请用 Chrome / Edge / Safari。";
+  /* ---------- 录音 ---------- */
+  function wavFromFloat(f32, sampleRate) {
+    const target = 16000;
+    let data = f32;
+    if (sampleRate !== target) {
+      const ratio = sampleRate / target;
+      const outLen = Math.floor(f32.length / ratio);
+      const out = new Float32Array(outLen);
+      for (let i = 0; i < outLen; i += 1) {
+        const start = Math.floor(i * ratio);
+        const end = Math.min(f32.length, Math.floor((i + 1) * ratio));
+        let sum = 0;
+        for (let j = start; j < end; j += 1) sum += f32[j];
+        out[i] = sum / Math.max(1, end - start);
+      }
+      data = out;
+    }
+    const buf = new ArrayBuffer(44 + data.length * 2);
+    const v = new DataView(buf);
+    const w = (o, s) => { for (let i = 0; i < s.length; i += 1) v.setUint8(o + i, s.charCodeAt(i)); };
+    w(0, "RIFF"); v.setUint32(4, 36 + data.length * 2, true); w(8, "WAVE");
+    w(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, 16000, true); v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+    w(36, "data"); v.setUint32(40, data.length * 2, true);
+    for (let i = 0; i < data.length; i += 1) {
+      const s = Math.max(-1, Math.min(1, data[i]));
+      v.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+    }
+    return buf;
   }
+  function toBase64(buf) {
+    const bytes = new Uint8Array(buf);
+    let bin = "";
+    const step = 0x8000;
+    for (let i = 0; i < bytes.length; i += step) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + step));
+    return btoa(bin);
+  }
+
+  let pressSeq = 0;
+  let holding = false;
+
+  function releaseStream(stream) {
+    try { stream && stream.getTracks().forEach((t) => t.stop()); } catch { /* ignore */ }
+  }
+
+  async function startRec() {
+    if (state.busy || state.recording) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      $("#tip").textContent = "麦克风需要 HTTPS 打开本页（当前是 http）。";
+      return;
+    }
+    const seq = ++pressSeq;
+    holding = true;
+
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+    } catch (e) {
+      holding = false;
+      $("#tip").textContent = "拿不到麦克风权限：" + (e.message || e);
+      return;
+    }
+    if (seq !== pressSeq || !holding) { releaseStream(stream); return; }
+
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (ctx.state === "suspended") { try { await ctx.resume(); } catch { /* ignore */ } }
+    if (seq !== pressSeq || !holding) { releaseStream(stream); try { await ctx.close(); } catch { /* ignore */ } return; }
+
+    const src = ctx.createMediaStreamSource(stream);
+    const proc = ctx.createScriptProcessor(4096, 1, 1);
+    state.stream = stream;
+    state.ctx = ctx;
+    state.proc = proc;
+    state.chunks = [];
+    state.started = Date.now();
+    state.recording = true;
+    $("#mic").classList.add("rec");
+    proc.onaudioprocess = (e) => { if (state.recording) state.chunks.push(new Float32Array(e.inputBuffer.getChannelData(0))); };
+    src.connect(proc);
+    proc.connect(ctx.destination);
+
+    state.timer = setInterval(() => {
+      const s = (Date.now() - state.started) / 1000;
+      $("#tip").textContent = `录音中 ${s.toFixed(1)}s`;
+      if (s > 30) stopRec();
+    }, 100);
+  }
+
+  async function stopRec() {
+    holding = false;
+    pressSeq += 1;
+    if (!state.recording) return;
+    state.recording = false;
+    clearInterval(state.timer);
+    $("#mic").classList.remove("rec");
+
+    const sr = state.ctx ? state.ctx.sampleRate : 16000;
+    try { state.proc && state.proc.disconnect(); } catch { /* ignore */ }
+    releaseStream(state.stream);
+    try { state.ctx && (await state.ctx.close()); } catch { /* ignore */ }
+
+    const total = state.chunks.reduce((n, c2) => n + c2.length, 0);
+    const secs = (Date.now() - state.started) / 1000;
+    $("#tip").textContent = "说完松手 · 一次说 1–2 句";
+    if (secs < 0.6 || !total) return;
+
+    const all = new Float32Array(total);
+    let off = 0;
+    for (const c2 of state.chunks) { all.set(c2, off); off += c2.length; }
+    send({ audio: toBase64(wavFromFloat(all, sr)) });
+  }
+
+  // 同「说」：pointer capture + pressSeq 竞态保护
+  mic.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    e.preventDefault();
+    try { mic.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+    startRec();
+  });
+  mic.addEventListener("pointerup", (e) => { e.preventDefault(); stopRec(); });
+  mic.addEventListener("pointercancel", () => stopRec());
+  mic.addEventListener("lostpointercapture", () => stopRec());
+  mic.addEventListener("contextmenu", (e) => e.preventDefault());
+  mic.addEventListener("selectstart", (e) => e.preventDefault());
+  window.addEventListener("pointerup", () => stopRec());
+  window.addEventListener("pointercancel", () => stopRec());
+  window.addEventListener("blur", () => stopRec());
+  document.addEventListener("visibilitychange", () => { if (document.hidden) stopRec(); });
+
 
   /* ---------- 浏览器本地语音：重播按钮（自动朗读由 jtts.js 负责） ---------- */
   function addReplayButton(bub, getText) {
@@ -428,8 +535,7 @@
     state.busy = true;
     let meEl = null;
     let userText = String(payload.text || "");
-    if (payload.voice && userText) meEl = addMsg("me", esc(userText));
-    else if (payload.text !== undefined) meEl = addMsg("me", esc(`（${payload.text}）`));
+    if (payload.text !== undefined && !payload.audio) meEl = addMsg("me", esc(`（${payload.text}）`));
     const bot = addMsg("bot", `<span style="color:#64748b">…</span>`);
     const bub = bot.querySelector(".bub");
     let full = "";
@@ -459,7 +565,12 @@
           let evt;
           try { evt = JSON.parse(line.slice(5).trim()); } catch { continue; }
 
-          if (evt.type === "delta") {
+          if (evt.type === "transcript") {
+            if (payload.audio) {
+              userText = evt.text || "";
+              meEl = addMsg("me", esc(evt.text || "（没听清）"));
+            }
+          } else if (evt.type === "delta") {
             full += evt.text;
             renderReply(bub, full);
             if (ttsStream) {
