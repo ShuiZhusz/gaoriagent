@@ -126,7 +126,7 @@ export async function bindStudent({ platformId, studentNo, name, classId = "", a
     }
     byNo.platformId = pid;
     byNo.name = nm || byNo.name;
-    byNo.classId = cid;
+    if (cid) byNo.classId = cid; // 学生认领时没选班，不要清掉老师预导入的班级
     byNo.updatedAt = new Date().toISOString();
     await writeJson(STUDENTS, students);
     const migrated = await migrateEvents(pid, no);

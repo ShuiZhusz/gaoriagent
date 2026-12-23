@@ -9,7 +9,7 @@
 
   const state = { sc: null, mode: "", busy: false, recording: false, ctx: null, stream: null, proc: null, chunks: [], started: 0, timer: null, history: [], stage: 0, ending: "" };
 
-  const STUDENT_ID = (() => {
+  const STUDENT_ID = (window.GaoriIdentity && window.GaoriIdentity.sid) || (() => {
     try { return localStorage.getItem("gaori-sid") || "s-anon"; } catch { return "s-anon"; }
   })();
 
@@ -524,7 +524,7 @@
   function addMsg(role, html) {
     const el = document.createElement("div");
     el.className = "msg" + (role === "me" ? " me" : "");
-    el.innerHTML = `<div class="who">${role === "me" ? "你" : "対"}</div><div class="bub">${html}</div>`;
+    el.innerHTML = `<div class="who">${role === "me" ? "你" : "対"}</div><div class="bub"><div class="reply-body">${html}</div></div>`;
     chat.appendChild(el);
     scroll();
     return el;
@@ -534,6 +534,7 @@
     if (state.busy) return;
     state.busy = true;
     let meEl = null;
+    let userText = String(payload.text || "");
     if (payload.text !== undefined && !payload.audio) meEl = addMsg("me", esc(`（${payload.text}）`));
     const bot = addMsg("bot", `<span style="color:#64748b">…</span>`);
     const bub = bot.querySelector(".bub");
@@ -565,7 +566,10 @@
           try { evt = JSON.parse(line.slice(5).trim()); } catch { continue; }
 
           if (evt.type === "transcript") {
-            if (payload.audio) { meEl = addMsg("me", esc(evt.text || "（没听清）")); }
+            if (payload.audio) {
+              userText = evt.text || "";
+              meEl = addMsg("me", esc(evt.text || "（没听清）"));
+            }
           } else if (evt.type === "delta") {
             full += evt.text;
             renderReply(bub, full);
@@ -584,13 +588,14 @@
         }
       }
     } catch (e) {
-      bub.innerHTML = `<span style="color:#f87171">出错了：${esc(e.message)}</span>`;
+      const box = bub.querySelector(".reply-body") || bub;
+      box.innerHTML = `<span style="color:#f87171">出错了：${esc(e.message)}</span>`;
     } finally {
       if (ttsStream) ttsStream.end(full);
       state.busy = false;
       if (full.trim()) {
         if (full.includes("【复盘】")) showEnding(full, true);
-        state.history.push({ role: "user", content: payload.text || meEl?.textContent || "" });
+        if (userText.trim()) state.history.push({ role: "user", content: userText });
         state.history.push({ role: "assistant", content: full });
       }
       scroll();
@@ -598,6 +603,8 @@
   }
 
   function renderReply(bub, text) {
+    // 只更新 reply-body：同级 .audio（重播按钮）不会被 delta 重绘冲掉
+    const box = bub.querySelector(".reply-body") || bub;
     const raw = (text.match(/【日语】([\s\S]*?)(?=【|$)/) || [, ""])[1];
     const ja = raw
       .split(/(?<=[。！？!?\n])/)
@@ -621,12 +628,14 @@
           return `<div class="note">${esc(l)}</div>`;
         })
         .join("");
-      bub.innerHTML = `<div class="review"><h3>任务复盘</h3>${body}</div>`;
+      box.innerHTML = `<div class="review"><h3>任务复盘</h3>${body}</div>`;
+      const oldAudio = bub.querySelector(".audio"); // 复盘不再读日语句子，去掉之前的重播按钮
+      if (oldAudio) oldAudio.remove();
       return;
     }
 
-    if (!ja) { bub.innerHTML = `<span style="color:#64748b">…</span>`; return; }
-    bub.innerHTML =
+    if (!ja) { box.innerHTML = `<span style="color:#64748b">…</span>`; return; }
+    box.innerHTML =
       `<div>${esc(ja)}</div>` +
       (tip ? `<div class="hint">💡 提示（中文）：${esc(tip)}</div>` : "");
     if (stage && state.sc) {

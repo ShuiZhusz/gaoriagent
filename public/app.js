@@ -18,17 +18,15 @@
   new URLSearchParams(location.search).forEach((v, k) => { ykt[k] = v; });
   if (ykt.userId || ykt.courseId) noticeEl.classList.add("show");
 
-  // 学生标识：雨课堂携参优先；没有就生成本机匿名 ID（只用于按人统计，不含个人信息）
-  const STUDENT_ID = (() => {
-    const fromYkt = ykt.userId || ykt.user_id;
-    if (fromYkt) return String(fromYkt).slice(0, 64);
+  // 学生标识：与右下角身份组件共用同一个 sid（优先 ?student=，否则 localStorage 的匿名 ID）
+  const STUDENT_ID = (window.GaoriIdentity && window.GaoriIdentity.sid) || (() => {
     let sid = "";
     try { sid = localStorage.getItem("gaori-sid") || ""; } catch { /* 隐私模式 */ }
     if (!sid) {
       sid = "s-" + Math.random().toString(36).slice(2, 10);
       try { localStorage.setItem("gaori-sid", sid); } catch { /* ignore */ }
     }
-    return sid;
+    return String(sid).slice(0, 64);
   })();
 
   /* ---------- 配置 ---------- */

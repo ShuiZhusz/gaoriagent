@@ -63,6 +63,8 @@ async function openaiStream({ messages, onDelta, apiKey, baseUrl, model, signal 
         max_tokens: 1200,
       }),
       signal: signal ? AbortSignal.any([ac.signal, signal]) : ac.signal,
+      // 仅对浏览器传来的自定义 baseUrl 禁用重定向（防 SSRF 绕过）；服务端 .env 地址保持默认 follow
+      redirect: baseUrl ? "error" : "follow",
     });
   } finally {
     clearTimeout(timer);

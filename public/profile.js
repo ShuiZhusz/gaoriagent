@@ -290,7 +290,11 @@
     $("#main").hidden = true;
     try {
       const extra = location.search ? "&" + location.search.slice(1) : "";
-      const r = await fetch(`/api/profile?student=${encodeURIComponent(sid)}${extra}`);
+      let adminTok = "";
+      try { adminTok = sessionStorage.getItem("gaori-admin-token") || ""; } catch { /* ignore */ }
+      const r = await fetch(`/api/profile?student=${encodeURIComponent(sid)}${extra}`, {
+        headers: adminTok ? { Authorization: "Bearer " + adminTok } : {},
+      });
       const data = await r.json();
       if (!r.ok) throw new Error(data.error || `请求失败 ${r.status}`);
       render(data);

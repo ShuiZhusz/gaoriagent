@@ -168,6 +168,14 @@ export async function collectStats(dataDir, { days = 14 } = {}) {
   };
 }
 
+// CSV 公式注入防护：Excel/WPS 对以 = + - @ 或制表符开头的单元格会当成公式。
+// 去掉前导空白后检查，命中则前置单引号，再做双引号转义。
+function csvCell(value) {
+  let v = String(value ?? "").replace(/\r?\n/g, " ");
+  if (/^[\s]*[=+\-@\t\r]/.test(v)) v = "'" + v;
+  return `"${v.replace(/"/g, '""')}"`;
+}
+
 export async function exportCsv(dataDir) {
   const rows = [];
   rows.push(["时间", "学生", "智能体", "模式", "课文", "问题", "耗时ms", "字数", "错误"].join(","));
@@ -184,7 +192,7 @@ export async function exportCsv(dataDir) {
         r.chars || "",
         (r.error || "").replace(/[\r\n,]/g, " "),
       ];
-      rows.push(cells.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(","));
+      rows.push(cells.map(csvCell).join(","));
     }
   }
   return "\ufeff" + rows.join("\n");

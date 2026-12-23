@@ -121,7 +121,7 @@ export function computeProfile(studentId, events, idSet = null) {
     stats: {
       turns, days, writingCount: allWriting.length, practiceCount: practice.length,
       readCount: reads.length, accuracy: accuracy != null ? Math.round(accuracy) : null,
-      writingAvg: allWriting.length ? Math.round(avg(allWriting.map((e) => e.total).filter((n) => typeof n === "number")) ?? 0) || null : null,
+      writingAvg: (() => { const v = avg(allWriting.map((e) => e.total).filter((n) => typeof n === "number")); return v == null ? null : Math.round(v); })(),
     },
   };
 }

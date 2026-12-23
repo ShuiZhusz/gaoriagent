@@ -42,6 +42,15 @@ const DATA = path.join(ROOT, "data");
 const PORT = Number(process.env.PORT || 8899);
 const HOST = process.env.HOST || "0.0.0.0";
 const RL_PER_MIN = Number(process.env.RATE_LIMIT || 60);
+const HTTPS_ENABLED = Boolean(
+  process.env.SSL_KEY && process.env.SSL_CERT &&
+  fs.existsSync(process.env.SSL_KEY) && fs.existsSync(process.env.SSL_CERT),
+);
+const YKT_STRICT = process.env.YKT_STRICT === "1";
+const YKT_COOKIE = "gaori_ykt";
+const YKT_SESSION_TTL = 24 * 60 * 60; // 秒：从雨课堂有效参数进入一次，签发一天会话
+const YKT_SESSION_SECRET =
+  process.env.SESSION_SECRET || process.env.ADMIN_SECRET || process.env.YKT_SECRET_KEY || crypto.randomBytes(32).toString("hex");
 
 
 const DIM_LABEL = { grammar: "语法精确度", vocab: "词汇丰富度", register: "语体适切", reading: "阅读理解", output: "输出能力", engagement: "学习投入" };
@@ -102,8 +111,6 @@ console.log(`知识库就绪：${corpus.items.length} 个片段`);
 console.log(`智能体：${AGENT_LIST.map((a) => `/${a.id}/`).join("  ")}`);
 
 // ---------- 语音 ----------
-const AUDIO_DIR = path.join(DATA, "audio");
-fs.mkdirSync(AUDIO_DIR, { recursive: true });
 console.log(`语音：${voiceInfo().provider}${voiceInfo().ready ? "" : "（未配置密钥，演示模式）"}`);
 
 // 去掉 WAV 头，得到裸 PCM（讯飞要求 16k/16bit/mono）
@@ -164,6 +171,19 @@ function loginLimited(ip) {
   rec.count += 1;
   return rec.count > 8;
 }
+setInterval(() => {
+  const now = Date.now();
+  for (const [ip, rec] of loginRl) if (now > rec.resetAt) loginRl.delete(ip);
+}, 5 * 60 * 1000).unref();
+
+// 当前是 Node 直连 443；将来放到本机反代后面可设 TRUST_PROXY=1，取 X-Forwarded-For 第一段
+function clientIp(req) {
+  if (process.env.TRUST_PROXY === "1") {
+    const first = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim();
+    if (first) return first.slice(0, 64);
+  }
+  return req.socket.remoteAddress || "unknown";
+}
 
 // 客户端只能覆盖模型地址时，必须显式开启，并挡住内网地址（防 SSRF）
 function safeBaseUrl(raw) {
@@ -171,9 +191,15 @@ function safeBaseUrl(raw) {
   let u;
   try { u = new URL(String(raw)); } catch { return ""; }
   if (!/^https?:$/.test(u.protocol)) return "";
-  const h = u.hostname;
-  if (/^(localhost|127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|\[?::1\]?)/.test(h)) return "";
+  const h = u.hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.+$/, "");
+  // 客户端自定义地址只接受公网域名：拒绝 IPv6/IPv4 字面量、十进制 IP、单段内网主机名
+  if (!h || h.includes(":")) return "";
+  if (/^[0-9]+$/.test(h) || /^\d+(?:\.\d+){1,3}$/.test(h) || /^0x/i.test(h)) return "";
+  if (!h.includes(".")) return "";
+  if (h === "localhost" || h.endsWith(".localhost")) return "";
+  if (/^(localhost|127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.|0\.)/.test(h)) return "";
   if (/\.internal$|\.local$/i.test(h)) return "";
+  if (u.username || u.password) return "";
   return u.origin + u.pathname.replace(/\/+$/, "");
 }
 
@@ -212,6 +238,48 @@ async function logTurn(agent, rec) {
   }
 }
 
+function getCookie(req, name) {
+  const raw = String(req.headers.cookie || "");
+  for (const part of raw.split(";")) {
+    const i = part.indexOf("=");
+    if (i < 0 || part.slice(0, i).trim() !== name) continue;
+    try { return decodeURIComponent(part.slice(i + 1).trim()); } catch { return ""; }
+  }
+  return "";
+}
+
+function signYktSession(userId) {
+  const exp = Math.floor(Date.now() / 1000) + YKT_SESSION_TTL;
+  const payload = `${userId}.${exp}`;
+  const sig = crypto.createHmac("sha256", YKT_SESSION_SECRET).update(`ykt-session:${payload}`).digest("base64url");
+  return `${payload}.${sig}`;
+}
+
+/** 校验雨课堂会话 cookie，返回 userId；任何篡改/过期都返回 ""。 */
+function yktSessionUser(req) {
+  const token = getCookie(req, YKT_COOKIE);
+  if (!token) return "";
+  const i = token.lastIndexOf(".");
+  if (i <= 0) return "";
+  const payload = token.slice(0, i);
+  const got = token.slice(i + 1);
+  const want = crypto.createHmac("sha256", YKT_SESSION_SECRET).update(`ykt-session:${payload}`).digest("base64url");
+  const a = Buffer.from(got);
+  const b = Buffer.from(want);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return "";
+  const j = payload.lastIndexOf(".");
+  if (j <= 0) return "";
+  const userId = payload.slice(0, j);
+  const exp = Number(payload.slice(j + 1));
+  if (!userId || !Number.isFinite(exp) || exp * 1000 < Date.now()) return "";
+  return userId.slice(0, 64);
+}
+
+function yktCookie(req, userId) {
+  const token = signYktSession(userId);
+  return `${YKT_COOKIE}=${encodeURIComponent(token)}; Path=/; Max-Age=${YKT_SESSION_TTL}; HttpOnly; SameSite=Lax${req.socket.encrypted ? "; Secure" : ""}`;
+}
+
 function yktContext(url) {
   const q = url.searchParams;
   const keys = ["userId", "user_id", "courseId", "course_id", "classId", "class_id", "schoolId", "etag", "sign", "timestamp"];
@@ -236,9 +304,28 @@ const handler = async (req, res) => {
     if (r.ok) yktData = r.data;
     else console.warn(`[ykt] 参数校验未通过：${r.error}${r.message ? " - " + r.message : ""}`);
   }
-  const yktStudent = String(
+  let yktStudent = String(
     yktData?.userId || yktData?.studentId || yktData?.uid || yktData?.user_id || "",
   ).slice(0, 64);
+  // 雨课堂验签通过后签发一天会话：后续 API/静态资源 fetch 不需要反复带 s，也不怕 s 的 5 分钟时间戳过期
+  if (yktStudent) {
+    res.setHeader("Set-Cookie", yktCookie(req, yktStudent));
+  } else {
+    yktStudent = yktSessionUser(req);
+  }
+
+  // YKT_STRICT=1：页面 + 需要身份的 API 必须带有效 s 或有效会话 cookie；admin 接口走独立令牌，不拦
+  if (YKT_STRICT && !yktStudent && !adminAuthed(req)) {
+    const pth = url.pathname;
+    const publicApi = ["/api/healthz", "/api/config", "/api/agents", "/api/sim/scenarios", "/api/profile/demo"];
+    const isGatedApi = pth.startsWith("/api/") && !pth.startsWith("/api/admin") && !publicApi.includes(pth);
+    // /profile/ 也放行给教师用独立令牌看全班；/profile/ 页面自身的数据接口仍受保护
+    const isGatedPage = req.method === "GET" &&
+      (pth === "/" || pth === "/index.html" || /^\/(read|write|practice|exam|sim|speak)\/?$/.test(pth));
+    if (isGatedApi || isGatedPage) {
+      return json(res, sParam ? 403 : 401, { error: "雨课堂身份校验未通过，请从雨课堂重新进入" });
+    }
+  }
 
   // 名单解析：平台ID（雨课堂 userId 或匿名 s-xxxx）→ 学号
   const resolveStudent = (raw) => {
@@ -251,9 +338,15 @@ const handler = async (req, res) => {
   // 有正式证书的域名一律走 HTTPS；IP 访问保持原样（自签证书只给应急用）
   const isHttps = Boolean(req.socket.encrypted);
   if (isHttps) res.setHeader("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
-  const hostOnly = String(req.headers.host || "").split(":")[0];
-  const isIp = /^\d{1,3}(\.\d{1,3}){3}$/.test(hostOnly);
-  if (!isHttps && hostOnly && !isIp) {
+  const hostOnly = String(req.headers.host || "").replace(/:\d+$/, "").toLowerCase();
+  const isIp = /^\d{1,3}(\.\d{1,3}){3}$/.test(hostOnly) || hostOnly.startsWith("[") || hostOnly.includes(":");
+  // Host 必须是合法域名；只有 Node 确实启动了 HTTPS 才跳转（反代终止 TLS 时不会误跳 8443）
+  const hostOk = hostOnly.length <= 253 && hostOnly.includes(".") &&
+    (() => {
+      const labels = hostOnly.split(".");
+      return labels.every((x) => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(x));
+    })();
+  if (!isHttps && HTTPS_ENABLED && !isIp && hostOk) {
     const portPart = SSL_PORT === 443 ? "" : `:${SSL_PORT}`;
     res.writeHead(301, { Location: `https://${hostOnly}${portPart}${url.pathname}${url.search}` });
     res.end();
@@ -289,7 +382,7 @@ const handler = async (req, res) => {
 
   // ---------- 管理端 ----------
   if (req.method === "POST" && url.pathname === "/api/admin/login") {
-    const ip = req.socket.remoteAddress || "unknown";
+    const ip = clientIp(req);
     if (loginLimited(ip)) return json(res, 429, { error: "登录尝试过于频繁，请稍后再试" });
     try {
       const { user, pass } = JSON.parse((await readBody(req)) || "{}");
@@ -345,7 +438,7 @@ const handler = async (req, res) => {
   }
 
   if (req.method === "POST" && url.pathname === "/api/chat") {
-    const ip = req.socket.remoteAddress || "unknown";
+    const ip = clientIp(req);
     if (rateLimited(ip)) return json(res, 429, { error: "请求太频繁，请等一分钟再试" });
 
     let payload;
@@ -456,7 +549,7 @@ const handler = async (req, res) => {
   }
 
   if (req.method === "POST" && url.pathname === "/api/speak") {
-    const ip = req.socket.remoteAddress || "unknown";
+    const ip = clientIp(req);
     if (rateLimited(ip)) return json(res, 429, { error: "请求太频繁，请等一分钟再试" });
 
     let payload;
@@ -562,19 +655,6 @@ const handler = async (req, res) => {
     }
     res.end();
     return;
-  }
-
-  if (req.method === "GET" && url.pathname.startsWith("/audio/")) {
-    const name = decodeURIComponent(url.pathname.slice("/audio/".length));
-    if (!/^[a-f0-9]{20}\.(mp3|wav)$/.test(name)) return json(res, 404, { error: "not found" });
-    const file = path.join(AUDIO_DIR, name);
-    try {
-      const data = await fsp.readFile(file);
-      res.writeHead(200, { "Content-Type": name.endsWith(".wav") ? "audio/wav" : "audio/mpeg", "Cache-Control": "public, max-age=86400" });
-      return res.end(data);
-    } catch {
-      return json(res, 404, { error: "not found" });
-    }
   }
 
   // ---------- 虚拟仿真 ----------
@@ -723,7 +803,11 @@ const handler = async (req, res) => {
   }
 
   if (req.method === "GET" && url.pathname === "/api/profile") {
-    const raw = String(url.searchParams.get("student") || yktStudent || "").slice(0, 64);
+    const adminView = adminAuthed(req);
+    const qStudent = String(url.searchParams.get("student") || "").slice(0, 64);
+    const demoView = qStudent.startsWith("demo");
+    // 有雨课堂身份时只看自己；demo 预览、带管理员 token 的教师查看除外
+    const raw = demoView ? qStudent : adminView ? (qStudent || yktStudent) : (yktStudent || qStudent);
     if (!raw) {
       return json(res, 400, { error: "缺少学生标识：请从雨课堂带参进入，或先绑定身份" });
     }
@@ -741,9 +825,11 @@ const handler = async (req, res) => {
 
   // AI 生成：不在固定框架内的职业方向
   if (req.method === "POST" && url.pathname === "/api/profile/ai") {
+    if (rateLimited(clientIp(req))) return json(res, 429, { error: "请求太频繁，请等一分钟再试" });
     let body = {};
     try { body = JSON.parse((await readBody(req)) || "{}"); } catch { /* 允许空体 */ }
-    const rawAi = String(body.student || yktStudent || "").slice(0, 64);
+    const qAi = String(body.student || "").slice(0, 64);
+    const rawAi = qAi.startsWith("demo") ? qAi : adminAuthed(req) ? (qAi || yktStudent) : (yktStudent || qAi);
     if (!rawAi) return json(res, 400, { error: "缺少学生标识" });
     const recAi = findByIdentity(rawAi);
     const student = recAi ? recAi.studentNo : rawAi;
@@ -813,9 +899,16 @@ const handler = async (req, res) => {
       cached: false,
     };
     aiDirCache.set(cacheKey, { at: Date.now(), data });
+    // 缓存上限：清掉 10 分钟过期的，仍超过 200 条则丢弃最旧的键
+    if (aiDirCache.size > 200) {
+      const cutoff = Date.now() - 10 * 60 * 1000;
+      for (const [k, v] of aiDirCache) if (v.at < cutoff) aiDirCache.delete(k);
+      while (aiDirCache.size > 200) aiDirCache.delete(aiDirCache.keys().next().value);
+    }
     return json(res, 200, data);
   }
   if (req.method === "POST" && url.pathname === "/api/practice/grade") {
+    if (rateLimited(clientIp(req))) return json(res, 429, { error: "请求太频繁，请等一分钟再试" });
     let payload;
     try {
       payload = JSON.parse((await readBody(req)) || "{}");
@@ -824,7 +917,7 @@ const handler = async (req, res) => {
     }
     const question = String(payload.question || "").slice(0, 4000);
     const choice = String(payload.choice || "").toUpperCase().slice(0, 2);
-    const student = resolveStudent(String(payload.student || yktStudent || "")).studentNo;
+    const student = resolveStudent(String(yktStudent || payload.student || "")).studentNo;
     if (!question || !choice) return json(res, 400, { error: "缺少题目或选项" });
 
     const messages = [
@@ -898,29 +991,38 @@ const handler = async (req, res) => {
     const file = path.resolve(PUBLIC, rel);
     if (file !== PUBLIC && !file.startsWith(PUBLIC + path.sep)) return json(res, 403, { error: "forbidden" });
     try {
-      const data = await fsp.readFile(file);
+      const st = await fsp.stat(file);
+      if (!st.isFile()) return json(res, 404, { error: "not found" });
       const type = MIME[path.extname(file).toLowerCase()] || "application/octet-stream";
+      const total = st.size;
       const range = req.headers.range;
+      let start = 0;
+      let end = total - 1;
+      let status = 200;
       if (range && /^bytes=\d*-\d*$/.test(range)) {
         const [rs, re] = range.replace("bytes=", "").split("-");
-        const total = data.length;
-        let start = rs === "" ? Math.max(0, total - Number(re || 0)) : Number(rs);
-        let end = rs === "" ? total - 1 : (re === "" ? total - 1 : Math.min(total - 1, Number(re)));
-        if (!Number.isFinite(start) || !Number.isFinite(end) || start > end || start >= total) {
+        start = rs === "" ? Math.max(0, total - Number(re || 0)) : Number(rs);
+        end = rs === "" ? total - 1 : (re === "" ? total - 1 : Math.min(total - 1, Number(re)));
+        if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || start > end || start >= total) {
           res.writeHead(416, { "Content-Range": `bytes */${total}`, "Accept-Ranges": "bytes" });
           return res.end();
         }
-        res.writeHead(206, {
-          "Content-Type": type,
-          "Content-Length": end - start + 1,
-          "Content-Range": `bytes ${start}-${end}/${total}`,
-          "Accept-Ranges": "bytes",
-          "Cache-Control": "no-cache",
-        });
-        return res.end(req.method === "HEAD" ? undefined : data.subarray(start, end + 1));
+        status = 206;
       }
-      res.writeHead(200, { "Content-Type": type, "Content-Length": data.length, "Accept-Ranges": "bytes", "Cache-Control": "no-cache" });
-      return res.end(req.method === "HEAD" ? undefined : data);
+      const headers = {
+        "Content-Type": type,
+        "Content-Length": end - start + 1,
+        "Accept-Ranges": "bytes",
+        "Cache-Control": "no-cache",
+      };
+      if (status === 206) headers["Content-Range"] = `bytes ${start}-${end}/${total}`;
+      res.writeHead(status, headers);
+      if (req.method === "HEAD" || total === 0) return res.end();
+      const stream = fs.createReadStream(file, { start, end });
+      stream.on("error", () => { try { res.destroy(); } catch { /* ignore */ } });
+      res.on("close", () => stream.destroy());
+      stream.pipe(res);
+      return;
     } catch {
       return json(res, 404, { error: "not found" });
     }
@@ -933,7 +1035,7 @@ const server = http.createServer(handler);
 
 // 可选 HTTPS：配了证书就额外起一个端口（语音需要安全上下文才给麦克风）
 const SSL_PORT = Number(process.env.PORT_SSL || 8443);
-if (process.env.SSL_KEY && process.env.SSL_CERT && fs.existsSync(process.env.SSL_KEY) && fs.existsSync(process.env.SSL_CERT)) {
+if (HTTPS_ENABLED) {
   const httpsMod = await import("node:https");
   const tlsMod = await import("node:tls");
   const tls = { key: fs.readFileSync(process.env.SSL_KEY), cert: fs.readFileSync(process.env.SSL_CERT) };

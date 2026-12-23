@@ -3,12 +3,10 @@ import { execFileSync } from "node:child_process";
 
 try { process.loadEnvFile("/opt/gaori/.env"); } catch { /* ignore */ }
 
-// 没有测试音频就现做一段：TTS 合成 → ffmpeg 转 16k PCM
+// 语音合成已改到浏览器本地（Web Speech API）；此脚本只测服务端 ASR，需要自己准备 /tmp/p.pcm（16k/16bit/mono）
 if (!fs.existsSync("/tmp/p.pcm")) {
-  const { synthesize } = await import("../src/voice/xunfei.mjs");
-  const mp3 = await synthesize("はじめまして、田中と申します。本日はよろしくお願いいたします。");
-  fs.writeFileSync("/tmp/p.mp3", mp3);
-  execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", "/tmp/p.mp3", "-ar", "16000", "-ac", "1", "-f", "s16le", "/tmp/p.pcm"]);
+  console.error("缺少 /tmp/p.pcm：请先用 ffmpeg 准备一段 16k/16bit/mono 的 16k PCM 后重试。");
+  process.exit(1);
 }
 
 function pcmToWav(pcm) {

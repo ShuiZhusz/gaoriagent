@@ -1,4 +1,4 @@
-// 语音供应商：讯飞开放平台（日语听写 / 日语合成）
+// 语音供应商：讯飞开放平台（日语听写）
 // 依赖 Node 22 自带 WebSocket，无第三方包。
 //
 // .env:
@@ -7,12 +7,10 @@
 //   XF_API_KEY=...
 //   XF_API_SECRET=...
 //   XF_IAT_LANG=ja_jp          # 讯飞日语的 language 参数，需在控制台确认
-//   XF_TTS_VCN=x4_lingxiaoxuan_oral   # 日语发音人，需在控制台选好后填
 
 import crypto from "node:crypto";
 
 const IAT_URL = "wss://iat-api.xfyun.cn/v2/iat";
-const TTS_URL = "wss://tts-api.xfyun.cn/v2/tts";
 
 function cfg() {
   return {
@@ -20,7 +18,6 @@ function cfg() {
     apiKey: process.env.XF_API_KEY || "",
     apiSecret: process.env.XF_API_SECRET || "",
     lang: process.env.XF_IAT_LANG || "ja_jp",
-    vcn: process.env.XF_TTS_VCN || "",
   };
 }
 
@@ -82,7 +79,10 @@ export async function transcribe(audio) {
       fn(arg);
     };
 
-    const timer = setTimeout(() => finish(reject, new Error("识别超时")), 25000);
+    // 16k/16bit/mono 每秒 32000 字节，上传按 40ms 一帧 ≈ 实时 1x 速度；
+    // 前端最长录音 30s，固定 25s 会在音频没发完时就超时。按音频时长 + 余量动态给。
+    const audioMs = Math.ceil(audio.length / 32);
+    const timer = setTimeout(() => finish(reject, new Error("识别超时")), Math.max(30000, audioMs + 15000));
 
     ws.addEventListener("message", (ev) => {
       let msg;
@@ -140,41 +140,4 @@ export async function transcribe(audio) {
   });
 
   return String(text).trim();
-}
-
-/** 语音合成：返回 mp3 Buffer */
-export async function synthesize(text) {
-  const c = cfg();
-  if (!xunfeiReady() || !c.vcn) throw new Error("未配置讯飞语音合成（缺少 XF_TTS_VCN 发音人）");
-
-  const url = signedUrl(TTS_URL, "tts-api.xfyun.cn", "/v2/tts");
-  const ws = await openWs(url);
-
-  const chunks = [];
-  await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error("合成超时")), 25000);
-    ws.addEventListener("message", (ev) => {
-      let msg;
-      try { msg = JSON.parse(ev.data); } catch { return; }
-      if (msg.code && msg.code !== 0) {
-        clearTimeout(timer);
-        reject(new Error(`合成失败 ${msg.code}: ${msg.message || ""}`));
-        return;
-      }
-      if (msg.data?.audio) chunks.push(Buffer.from(msg.data.audio, "base64"));
-      if (msg.data?.status === 2) {
-        clearTimeout(timer);
-        try { ws.close(); } catch { /* ignore */ }
-        resolve();
-      }
-    });
-    ws.addEventListener("error", () => { clearTimeout(timer); reject(new Error("合成连接中断")); });
-    ws.send(JSON.stringify({
-      common: { app_id: c.appId },
-      business: { aue: "lame", sfl: 1, vcn: c.vcn, tte: "UTF8", speed: 50, volume: 60, pitch: 50 },
-      data: { status: 2, text: Buffer.from(text, "utf8").toString("base64") },
-    }));
-  });
-
-  return Buffer.concat(chunks);
 }

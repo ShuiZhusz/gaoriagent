@@ -13,16 +13,14 @@
   const AGENT_ID = "speak";
   const ykt = {};
   new URLSearchParams(location.search).forEach((v, k) => { ykt[k] = v; });
-  const STUDENT_ID = (() => {
-    const fromYkt = ykt.userId || ykt.user_id;
-    if (fromYkt) return String(fromYkt).slice(0, 64);
+  const STUDENT_ID = (window.GaoriIdentity && window.GaoriIdentity.sid) || (() => {
     let sid = "";
     try { sid = localStorage.getItem("gaori-sid") || ""; } catch { /* ignore */ }
     if (!sid) {
       sid = "s-" + Math.random().toString(36).slice(2, 10);
       try { localStorage.setItem("gaori-sid", sid); } catch { /* ignore */ }
     }
-    return sid;
+    return String(sid).slice(0, 64);
   })();
 
   // 主题色
@@ -284,8 +282,12 @@
         }
       }
       bodyEl.classList.remove("typing");
-      if (full.trim()) state.history.push({ role: "assistant", content: full });
-      if (transcript.trim()) state.history.push({ role: "user", content: transcript });
+      // 历史必须按 user → assistant 的顺序；文字开场（选场景/自定义）没有 transcript，用 payload.text
+      const userText = transcript.trim() || String(payload.text || "").trim();
+      if (full.trim()) {
+        if (userText) state.history.push({ role: "user", content: userText });
+        state.history.push({ role: "assistant", content: full });
+      }
     } catch (err) {
       bodyEl.classList.remove("typing");
       bodyEl.innerHTML = `<div class="p">【出错了】${esc(err.message || err)}</div>`;

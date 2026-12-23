@@ -9,6 +9,7 @@
   let speaking = false;
   let gen = 0;
   let unlocked = false;
+  let replayTimer = null;
 
   function pickVoice() {
     if (!canUse || typeof synth.getVoices !== "function") return null;
@@ -55,6 +56,7 @@
   }
 
   function stop() {
+    if (replayTimer) { clearTimeout(replayTimer); replayTimer = null; }
     queue = [];
     speaking = false;
     gen += 1;
@@ -64,8 +66,8 @@
 
   function replay(text) {
     stop();
-    // 部分浏览器 cancel 之后马上 speak 会吞第一句，稍等一拍
-    setTimeout(() => enqueue(text), 60);
+    // 部分浏览器 cancel 之后马上 speak 会吞第一句，稍等一拍；定时器必须在 stop() 里清掉
+    replayTimer = setTimeout(() => { replayTimer = null; enqueue(text); }, 60);
   }
 
   // 第一次点击/摸屏幕时播一个静音空句，尽量给 iOS Safari 解锁语音合成
@@ -105,7 +107,7 @@
         sentChars += last + 1;
         chunk.split(/(?<=[。！？!?\n])/).forEach((s) => {
           const t = s.trim();
-          if (t.replace(/[\s。！？!?\n]/g, "").length >= 2) enqueue(t);
+          if (t.replace(/[\s。！？!?\n]/g, "").length >= 1) enqueue(t);
         });
       },
       end(raw) {
@@ -126,7 +128,7 @@
     stop,
     replay,
     unlock,
-    isBusy() { return speaking || queue.length > 0; },
+    isBusy() { return speaking || queue.length > 0 || replayTimer !== null; },
     get voice() { return voice; },
   };
 })();
