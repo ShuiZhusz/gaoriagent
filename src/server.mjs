@@ -113,7 +113,7 @@ console.log(`智能体：${AGENT_LIST.map((a) => `/${a.id}/`).join("  ")}`);
 // ---------- 语音 ----------
 console.log(`语音：${voiceInfo().provider}${voiceInfo().ready ? "" : "（未配置密钥，演示模式）"}`);
 
-// 去掉 WAV 头，得到裸 PCM（讯飞要求 16k/16bit/mono）
+// 去掉 WAV 头，得到裸 PCM（腾讯云 16k_ja 要求 16k/16bit/mono）
 function wavToPcm(buf) {
   if (buf.length > 44 && buf.toString("ascii", 0, 4) === "RIFF") {
     const idx = buf.indexOf("data", 12, "ascii");
