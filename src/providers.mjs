@@ -106,7 +106,7 @@ async function yuketangStream() {
   }
   // TODO: 按官方文档补签名（通常为 appId + timestamp + HMAC-SHA256），再发起流式请求。
   throw new Error(
-    "雨课堂接口还没接上：请在 src/providers.mjs 的 yuketangStream() 里补签名与请求体，接口形状参见 docs/雨课堂对接.md。",
+    "雨课堂接口还没接上：请在 src/providers.mjs 的 yuketangStream() 里补签名与请求体，接口形状见 README 与 src/ykt.mjs。",
   );
 }
 

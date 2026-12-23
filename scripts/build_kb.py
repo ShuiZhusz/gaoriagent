@@ -43,7 +43,7 @@ def clean(text: str) -> str:
     return text.strip()
 
 
-# ---------- 教材 OCR（扫描件识别文本）清洗 ----------
+# ---------- 课程资料 OCR（文字识别）清洗 ----------
 JP_RE = re.compile(r"[\u3040-\u30ff\u4e00-\u9fff]")
 JUNK_RE = re.compile(r"[|｜_~=<>\\/*^`´`'\"”“]|(?:\b[a-zA-Z]{1,2}\b){2,}")
 
@@ -185,7 +185,7 @@ def main() -> int:
                 }
             )
 
-    # 教材扫描件 OCR（可选）：data/raw/book.txt
+    # 课程资料 OCR（可选）：data/raw/book.txt
     book_txt = RAW / "book.txt"
     if book_txt.exists():
         kept = 0
