@@ -8,7 +8,7 @@
   const statEl = $("#stat");
   const sceneBar = $("#sceneBar");
 
-  const state = { mode: "", history: [], busy: false, recording: false, ctx: null, stream: null, proc: null, chunks: [], started: 0 };
+  const state = { mode: "", history: [], busy: false, recording: false };
 
   const AGENT_ID = "speak";
   const ykt = {};
@@ -66,158 +66,31 @@
     await sendTurn({ text: `（学生选择了场景：${name}，请开场）` });
   }
 
-  /* ---------- 录音 ---------- */
-  function wavFromFloat(f32, sampleRate) {
-    // 重采样到 16k
-    const target = 16000;
-    let data = f32;
-    if (sampleRate !== target) {
-      const ratio = sampleRate / target;
-      const outLen = Math.floor(f32.length / ratio);
-      const out = new Float32Array(outLen);
-      for (let i = 0; i < outLen; i += 1) {
-        const start = Math.floor(i * ratio);
-        const end = Math.min(f32.length, Math.floor((i + 1) * ratio));
-        let sum = 0;
-        for (let j = start; j < end; j += 1) sum += f32[j];
-        out[i] = sum / Math.max(1, end - start);
-      }
-      data = out;
-    }
-    const buf = new ArrayBuffer(44 + data.length * 2);
-    const v = new DataView(buf);
-    const w = (o, s) => { for (let i = 0; i < s.length; i += 1) v.setUint8(o + i, s.charCodeAt(i)); };
-    w(0, "RIFF"); v.setUint32(4, 36 + data.length * 2, true); w(8, "WAVE");
-    w(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
-    v.setUint32(24, 16000, true); v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
-    w(36, "data"); v.setUint32(40, data.length * 2, true);
-    for (let i = 0; i < data.length; i += 1) {
-      const s = Math.max(-1, Math.min(1, data[i]));
-      v.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true);
-    }
-    return buf;
+  /* ---------- 语音识别：浏览器 Web Speech API（服务器不做语音识别） ---------- */
+  const asr = window.JaASR
+    ? window.JaASR.attach(micBtn, {
+        canStart: () => !state.busy && !state.recording,
+        onStatus(status, ms) {
+          state.recording = status === "listening";
+          micBtn.classList.toggle("rec", state.recording);
+          if (state.recording) {
+            statEl.textContent = "";
+            timerEl.textContent = `正在听… ${(ms / 1000).toFixed(1)}s`;
+          } else {
+            timerEl.textContent = "";
+          }
+        },
+        onInterim(text) { if (text) statEl.textContent = `识别：${text}`; },
+        onError(message) { statEl.textContent = message; },
+        onResult(text) {
+          statEl.textContent = `识别：${text}`;
+          sendTurn({ text, voice: true });
+        },
+      })
+    : null;
+  if (!window.JaASR || !window.JaASR.supported) {
+    statEl.textContent = "此浏览器不支持语音识别，请用 Chrome / Edge / Safari。";
   }
-
-  function toBase64(buf) {
-    const bytes = new Uint8Array(buf);
-    let bin = "";
-    const step = 0x8000;
-    for (let i = 0; i < bytes.length; i += step) {
-      bin += String.fromCharCode.apply(null, bytes.subarray(i, i + step));
-    }
-    return btoa(bin);
-  }
-
-  function showHttpsHint(text) {
-    let box = document.getElementById("httpsHint");
-    if (!box) {
-      box = document.createElement("div");
-      box.id = "httpsHint";
-      box.className = "notice show";
-      box.style.lineHeight = "1.7";
-      const wrap = document.querySelector(".composer");
-      wrap.insertBefore(box, wrap.firstChild);
-    }
-    const httpsUrl = "https://" + location.host.split(":")[0] + "/speak/";
-    box.innerHTML = `<b>需要 HTTPS：</b>${esc(text)}<br>
-      <a href="${httpsUrl}" style="color:#2563eb;font-weight:600">点这里用 HTTPS 打开（会提示证书不安全，选择继续前往即可）</a>`;
-  }
-
-  let pressSeq = 0;      // 每次按下自增；松手也自增，用来作废还没跑完的启动流程
-  let holding = false;   // 手指是否还按在按钮上
-
-  function releaseStream(stream) {
-    try { stream && stream.getTracks().forEach((t) => t.stop()); } catch { /* ignore */ }
-  }
-
-  async function startRec() {
-    if (state.busy || state.recording) return;
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      return showHttpsHint("当前是 http 地址，浏览器禁止网页使用麦克风。");
-    }
-    const seq = ++pressSeq;
-    holding = true;
-
-    let stream;
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
-    } catch (e) {
-      holding = false;
-      return showHttpsHint("拿不到麦克风权限：" + (e.message || e));
-    }
-
-    // 关键：等权限/等设备期间用户已经松手，就直接丢弃，绝不开始计时
-    if (seq !== pressSeq || !holding) { releaseStream(stream); return; }
-
-    const ctx = new (window.AudioContext || window.webkitAudioContext)();
-    if (ctx.state === "suspended") { try { await ctx.resume(); } catch { /* ignore */ } }
-    if (seq !== pressSeq || !holding) { releaseStream(stream); try { await ctx.close(); } catch { /* ignore */ } return; }
-
-    const src = ctx.createMediaStreamSource(stream);
-    const proc = ctx.createScriptProcessor(4096, 1, 1);
-    state.stream = stream;
-    state.ctx = ctx;
-    state.proc = proc;
-    state.chunks = [];
-    state.started = Date.now();
-    state.recording = true;
-    timerEl.textContent = "录音中…";
-    micBtn.classList.add("rec");
-    proc.onaudioprocess = (e) => {
-      if (state.recording) state.chunks.push(new Float32Array(e.inputBuffer.getChannelData(0)));
-    };
-    src.connect(proc);
-    proc.connect(ctx.destination);
-
-    state.timer = setInterval(() => {
-      const s = (Date.now() - state.started) / 1000;
-      timerEl.textContent = `录音中 ${s.toFixed(1)}s`;
-      if (s > 30) stopRec();
-    }, 100);
-  }
-
-  async function stopRec() {
-    holding = false;
-    pressSeq += 1;                 // 让任何仍在 await 中的 startRec 失效
-    if (!state.recording) return;  // 还没真正开始录（或已经停了）
-    state.recording = false;
-    clearInterval(state.timer);
-    micBtn.classList.remove("rec");
-
-    const sr = state.ctx ? state.ctx.sampleRate : 16000;
-    try { state.proc && state.proc.disconnect(); } catch { /* ignore */ }
-    releaseStream(state.stream);
-    try { state.ctx && (await state.ctx.close()); } catch { /* ignore */ }
-
-    const total = state.chunks.reduce((n, c) => n + c.length, 0);
-    const secs = (Date.now() - state.started) / 1000;
-    timerEl.textContent = "";
-    if (secs < 0.6 || total === 0) return;
-
-    const all = new Float32Array(total);
-    let off = 0;
-    for (const c of state.chunks) { all.set(c, off); off += c.length; }
-    sendTurn({ audio: toBase64(wavFromFloat(all, sr)) });
-  }
-
-  // 按住说话：pointer capture + 全局兜底，并且用 pressSeq 处理"松手早于权限返回"的竞态
-  micBtn.addEventListener("pointerdown", (e) => {
-    if (e.pointerType === "mouse" && e.button !== 0) return;
-    e.preventDefault();
-    try { micBtn.setPointerCapture(e.pointerId); } catch { /* 老浏览器忽略 */ }
-    startRec();
-  });
-  micBtn.addEventListener("pointerup", (e) => { e.preventDefault(); stopRec(); });
-  micBtn.addEventListener("pointercancel", () => stopRec());
-  micBtn.addEventListener("lostpointercapture", () => stopRec());
-  micBtn.addEventListener("contextmenu", (e) => e.preventDefault());
-  micBtn.addEventListener("selectstart", (e) => e.preventDefault());
-  // 手指滑出按钮、来电、切后台等异常情况一律收尾
-  window.addEventListener("pointerup", () => stopRec());
-  window.addEventListener("pointercancel", () => stopRec());
-  window.addEventListener("blur", () => stopRec());
-  document.addEventListener("visibilitychange", () => { if (document.hidden) stopRec(); });
-
 
   /* ---------- 发送一轮 ---------- */
   async function sendTurn(payload) {
@@ -225,11 +98,11 @@
     state.busy = true;
     emptyEl.style.display = "none";
 
+    if (payload.voice && payload.text) addStudent(String(payload.text));
+
     const bot = addBot();
     const bodyEl = bot.querySelector(".body");
     let full = "";
-    let transcript = "";
-    let studentEl = null;
     const ttsStream = window.JaTTS ? window.JaTTS.createStreamer() : null;
     if (window.JaTTS && window.JaTTS.isBusy && window.JaTTS.isBusy()) window.JaTTS.stop();
 
@@ -256,15 +129,7 @@
           let evt;
           try { evt = JSON.parse(line.slice(5).trim()); } catch { continue; }
 
-          if (evt.type === "transcript") {
-            transcript = evt.text;
-            if (payload.audio) studentEl = addStudent(transcript);
-            if (!transcript.trim()) {
-              bodyEl.innerHTML = `<div class="muted">没听清，再说一次？</div>`;
-            }
-          } else if (evt.type === "stats") {
-            statEl.textContent = `时长 ${evt.seconds}s · ${evt.chars} 字 · 语速 ${evt.cps} 字/秒`;
-          } else if (evt.type === "delta") {
+          if (evt.type === "delta") {
             full += evt.text;
             bodyEl.innerHTML = renderReply(full);
             if (ttsStream) {
@@ -282,8 +147,8 @@
         }
       }
       bodyEl.classList.remove("typing");
-      // 历史必须按 user → assistant 的顺序；文字开场（选场景/自定义）没有 transcript，用 payload.text
-      const userText = transcript.trim() || String(payload.text || "").trim();
+      // 历史必须按 user → assistant 的顺序；语音识别结果与文字开场都来自 payload.text
+      const userText = String(payload.text || "").trim();
       if (full.trim()) {
         if (userText) state.history.push({ role: "user", content: userText });
         state.history.push({ role: "assistant", content: full });

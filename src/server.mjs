@@ -32,7 +32,6 @@ import {
 } from "./roster.mjs";
 import { appendEvent, parseWritingScore, profileFor, demoNames, recentEvents, appendAsked, recentAsked } from "./profile.mjs";
 import { SCENARIOS, scenarioById, simSystem } from "./scenarios.mjs";
-import { transcribe, voiceInfo } from "./voice/index.mjs";
 import crypto from "node:crypto";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -109,18 +108,6 @@ const corpus = JSON.parse(fs.readFileSync(corpusPath, "utf8"));
 const retriever = new Retriever(corpus.items);
 console.log(`知识库就绪：${corpus.items.length} 个片段`);
 console.log(`智能体：${AGENT_LIST.map((a) => `/${a.id}/`).join("  ")}`);
-
-// ---------- 语音 ----------
-console.log(`语音：${voiceInfo().provider}${voiceInfo().ready ? "" : "（未配置密钥，演示模式）"}`);
-
-// 去掉 WAV 头，得到裸 PCM（讯飞要求 16k/16bit/mono）
-function wavToPcm(buf) {
-  if (buf.length > 44 && buf.toString("ascii", 0, 4) === "RIFF") {
-    const idx = buf.indexOf("data", 12, "ascii");
-    if (idx > 0) return buf.subarray(idx + 8);
-  }
-  return buf;
-}
 
 // ---------- 小工具 ----------
 const MIME = {
@@ -543,26 +530,20 @@ const handler = async (req, res) => {
     return;
   }
 
-  // ---------- 语音对话（高日·说）----------
-  if (req.method === "GET" && url.pathname === "/api/voice-info") {
-    return json(res, 200, voiceInfo());
-  }
-
+  // ---------- 语音对话（高日·说）：识别与朗读都在浏览器完成，这里只接收文字 ----------
   if (req.method === "POST" && url.pathname === "/api/speak") {
     const ip = clientIp(req);
     if (rateLimited(ip)) return json(res, 429, { error: "请求太频繁，请等一分钟再试" });
 
     let payload;
     try {
-      payload = JSON.parse((await readBody(req, 8 * 1024 * 1024)) || "{}");
+      payload = JSON.parse((await readBody(req)) || "{}");
     } catch {
       return json(res, 400, { error: "请求体不是合法 JSON" });
     }
 
-    const raw = Buffer.from(String(payload.audio || ""), "base64");
-    const textTurn = String(payload.text || "").trim();
-    if (!raw.length && !textTurn) return json(res, 400, { error: "没有收到录音" });
-    const pcm = raw.length ? wavToPcm(raw) : Buffer.alloc(0);
+    const transcript = String(payload.text || "").trim();
+    if (!transcript) return json(res, 400, { error: "没有收到文字内容" });
 
     res.writeHead(200, {
       "Content-Type": "text/event-stream; charset=utf-8",
@@ -579,35 +560,6 @@ const handler = async (req, res) => {
       try { res.write(`data: ${JSON.stringify(obj)}\n\n`); } catch { clientGone = true; }
     };
     const started = Date.now();
-
-    let transcript = textTurn;
-    if (!transcript) {
-      send({ type: "stage", stage: "asr" });
-      try {
-        transcript = await transcribe(pcm);
-      } catch (err) {
-        send({ type: "error", message: `识别失败：${err.message || err}` });
-        send({ type: "done" });
-        res.end();
-        return;
-      }
-      send({ type: "transcript", text: transcript });
-
-      const seconds = pcm.length / 32000;
-      send({
-        type: "stats",
-        seconds: Number(seconds.toFixed(1)),
-        chars: transcript.length,
-        cps: seconds > 0 ? Number((transcript.length / seconds).toFixed(1)) : 0,
-      });
-    }
-
-    if (!transcript.trim()) {
-      send({ type: "reply_empty" });
-      send({ type: "done" });
-      res.end();
-      return;
-    }
 
     const agent = AGENTS[payload.agent] || AGENTS.speak;
     const scenario = agent.id === "sim" ? scenarioById(String(payload.scenario || "")) : null;

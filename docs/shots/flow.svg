@@ -13,7 +13,7 @@
   <text x="60" y="60" font-size="20" font-weight="700" fill="#1b2333">① 入口层</text>
   <rect x="60" y="80" width="220" height="120" rx="12" fill="#fff" stroke="#c7d2fe" stroke-width="2"/>
   <text x="80" y="112" font-size="15" font-weight="700" fill="#1e3a8a">雨课堂课程页</text>
-  <text x="80" y="138" font-size="12.5" fill="#5b6478">6 张「站外智能体」卡片</text>
+  <text x="80" y="138" font-size="12.5" fill="#5b6478">7 个「站外智能体」入口</text>
   <text x="80" y="160" font-size="12.5" fill="#5b6478">带加密参数 ?s= 进入</text>
   <text x="80" y="182" font-size="12.5" fill="#5b6478">AES-ECB + HMAC 验签</text>
 
@@ -22,7 +22,7 @@
   <g font-size="13">
     <rect x="380" y="80" width="230" height="64" rx="10" fill="#eef0ff" stroke="#818cf8"/>
     <text x="398" y="106" font-weight="700" fill="#4338ca">口语陪练</text>
-    <text x="398" y="128" fill="#5b6478">语音对话 + 发音评分</text>
+    <text x="398" y="128" fill="#5b6478">语音对话 + 逐轮纠错</text>
 
     <rect x="630" y="80" width="230" height="64" rx="10" fill="#e0f5f9" stroke="#22d3ee"/>
     <text x="648" y="106" font-weight="700" fill="#0e7490">虚拟仿真项目库</text>
@@ -52,7 +52,7 @@
   <rect x="900" y="146" width="240" height="52" rx="10" fill="#fff" stroke="#e2e8f0"/>
   <text x="918" y="178" font-size="13" fill="#334155">DeepSeek 大模型</text>
   <rect x="900" y="212" width="240" height="52" rx="10" fill="#fff" stroke="#e2e8f0"/>
-  <text x="918" y="244" font-size="13" fill="#334155">讯飞听写/合成/评测</text>
+  <text x="918" y="244" font-size="13" fill="#334155">浏览器语音识别 / 合成</text>
   <rect x="900" y="278" width="240" height="52" rx="10" fill="#fff" stroke="#e2e8f0"/>
   <text x="918" y="310" font-size="13" fill="#334155">规则引擎（画像计算）</text>
 
@@ -80,5 +80,5 @@
 
   <text x="60" y="530" font-size="14" font-weight="700" fill="#1b2333">使用流程</text>
   <text x="60" y="558" font-size="13" fill="#5b6478">学生在雨课堂点开卡片 → 选场景/贴句子 → 对话（文字或语音）→ 得到结构化讲解与评分 → 数据进入后台 → 画像与教学改进</text>
-  <text x="60" y="586" font-size="12.5" fill="#8b93a7">技术形态：Node 零依赖服务 + 原生前端，单台 2 核云服务器即可承载；语音与模型均走外部 API，按量计费。</text>
+  <text x="60" y="586" font-size="12.5" fill="#8b93a7">技术形态：Node 零依赖服务 + 原生前端，单台 2 核云服务器即可承载；语音在浏览器完成，模型走外部 API 按量计费。</text>
 </svg>
